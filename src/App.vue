@@ -62,6 +62,7 @@ const VerificationModal = defineAsyncComponent(() => import('@/components/Verifi
 const UpdateModal = defineAsyncComponent(() => import('@/components/UpdateModal.vue'));
 const DesktopUpdateModal = defineAsyncComponent(() => import('@/desktop/components/DesktopUpdateModal.vue'));
 const MobileConnectSheet = defineAsyncComponent(() => import('@/components/MobileConnectSheet.vue'));
+const DlnaCastSheet = defineAsyncComponent(() => import('@/components/DlnaCastSheet.vue'));
 const ListenTogetherModal = defineAsyncComponent(() => import('@/components/ListenTogetherModal.vue'));
 const LanQuickTransferModal = defineAsyncComponent(() => import('@/components/LanQuickTransferModal.vue'));
 const TvShellAsync = defineAsyncComponent(() => import('@/tv/TvShell.vue'));
@@ -105,10 +106,12 @@ const detectedFormFactor = computed({
     ui.detectedFormFactor = v;
   },
 });
+const nativeEdition = ref<'mobile' | 'tv' | 'car'>('mobile');
 const activeShellMode = computed(() =>
   resolveActiveShellMode({
     override: settings.uiFormFactorMode,
     detected: detectedFormFactor.value,
+    edition: nativeEdition.value,
   }),
 );
 const desktopMode = computed(() => activeShellMode.value === 'desktop');
@@ -336,8 +339,9 @@ function emitMobileHostSnapshotNow(force = true) {
 async function activateMobileHostRuntime() {
   if (!canRunMobileConnectHost.value || !onlineServicesStarted) return;
   await connect.hydrateConfig();
-  if (tvMode.value) {
-    await echoSystem.setLanHostDeviceName('MELUNE 客厅电视').catch(() => {});
+  // Issue #108 fix: ONLY name LAN host as TV when hardware/edition is genuinely TV (never overwrite phone name during preview!)
+  if (tvMode.value && detectedFormFactor.value === 'tv') {
+    await echoSystem.setLanHostDeviceName('弥音客厅电视').catch(() => {});
   }
   await connect.syncAccountFingerprintToPc(accounts.activeAccount?.userid);
   await connect.bindAndroidConnectHost({
@@ -871,6 +875,9 @@ onMounted(async () => {
   }
   await ui.initSystemInsets();
   const launchFlags = await echoSystem.getLaunchFlags();
+  if (launchFlags.edition === 'tv' || launchFlags.edition === 'car' || launchFlags.edition === 'mobile') {
+    nativeEdition.value = launchFlags.edition;
+  }
   if (
     launchFlags.detectedFormFactor === 'tv' ||
     launchFlags.detectedFormFactor === 'car' ||
@@ -934,9 +941,13 @@ onMounted(async () => {
     startOnlineServicesOnce();
   }
 
-  // Stage 1 deferred non-blocking local hydration (stats + chunked plugin sandbox boot) after first paint!
+  // Stage 1 deferred non-blocking local hydration (standalone TV skips plugin sandbox — built-in MELUNE Connect only!)
   setTimeout(() => {
-    void Promise.all([stats.hydrate(), plugins.hydrate(resolvedAppVersion)]);
+    if (nativeEdition.value === 'tv' || tvMode.value) {
+      void stats.hydrate();
+    } else {
+      void Promise.all([stats.hydrate(), plugins.hydrate(resolvedAppVersion)]);
+    }
   }, 110);
 
   await echoSystem.onHardwareBack(() => {
@@ -1044,6 +1055,7 @@ onMounted(async () => {
   <template v-else>
     <AppShell v-if="complianceReady" />
     <NowPlayingSheet />
+    <DlnaCastSheet v-if="ui.castSheetOpen" />
   </template>
   <FoliaPortraitWallStage v-if="mountedOverlays.portraitWall" />
   <AudioEffectSheet v-if="mountedOverlays.audioEffect" />
@@ -1054,13 +1066,13 @@ onMounted(async () => {
   <SongCommentsSheet v-if="mountedOverlays.songComments" />
   <ArtistPickerSheet v-if="mountedOverlays.artistPicker" />
   <UnblockSourceSheet v-if="mountedOverlays.unblockSource" />
-  <PluginDetailSheet v-if="mountedOverlays.pluginDetail" />
-  <PluginInstallModal v-if="mountedOverlays.pluginInstall" />
+  <PluginDetailSheet v-if="mountedOverlays.pluginDetail && !tvMode" />
+  <PluginInstallModal v-if="mountedOverlays.pluginInstall && !tvMode" />
   <LyricPosterModal v-if="mountedOverlays.lyricPoster" />
   <ListeningReceiptModal v-if="mountedOverlays.listeningReceipt" />
   <VerificationModal v-if="mountedOverlays.verification" />
   <DesktopUpdateModal v-if="mountedOverlays.update && desktopMode" />
-  <UpdateModal v-else-if="mountedOverlays.update" />
+  <UpdateModal v-else-if="mountedOverlays.update && !tvMode" />
   <MobileConnectSheet v-if="mountedOverlays.connect && !desktopMode" />
   <ListenTogetherModal
     v-if="plugins.hasListenTogetherCapability && !tvMode && !carMode && (mountedOverlays.listenTogether || ui.listenTogetherOpen || listenTogether.joined)"
