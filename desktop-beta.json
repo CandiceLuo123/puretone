@@ -9,11 +9,11 @@
   "releaseNotes": "### macOS Tahoe 柔雾水滴底栏防重字 · 后台挂机 CPU < 0.5% · 桌面中文品牌统一「弥音」· 去除信号链路卡片与静默同步官方听歌时长 · 自定音源 v2.0（Issues #103 / #105 / #108 / #109）\n\n- **macOS Tahoe 柔雾水滴悬浮底栏 & 全界面零闪烁精修**：\n  - PC 端 780px 宽悬浮播放底栏启用 `0kzh/glisse` Snell 外缘弯曲水滴折射与棱镜高光，同时提升中心柔化度（`preBlur: 14px`）与乳晶渐变底幕、加深底部滚动渐隐幕布，彻底解决底层歌单列表文字透出重合问题；\n  - 桌面端 AudioFX 弹窗彻底移除冗余「音频信号链路」卡片，界面更聚焦音质切换、歌曲音效与均衡器；听歌统计页移除多余同步条与声景分布卡片，并在后台静默保持酷狗官方真实听歌时长与等级自动同步。\n- **后台超低功耗重构（Issue #105） & Windows 中文名称统一（Issue #103）**：\n  - Rust 音频引擎随窗口最小化 / 隐藏至托盘动态降频 IPC 并暂停闲置频谱 FFT，后台挂机 CPU 占用降至 `< 0.5%`；\n  - Windows 窗口标题、系统托盘提示及桌面/开始菜单快捷方式全面统一中文名「弥音」，安装时自动清理旧版 `MELUNE.lnk`。\n- **120fps 零卡顿歌词、自定音源 v2.0 与五端接力身份对齐（Issues #107 / #108 / #109）**：\n  - 歌词引擎移除逐帧离屏模糊重绘、统一对唱左对齐与零闪烁进度条，并接入官方「自定音源 `v2.0.0`」（LX v2 / MusicFree / 通用 HTTP API、`zlib` 真解压与 `headers` 透传）及五级歌词瀑布流；\n  - 弥音接力精准识别 TV / 车机 / 平板 / 手机 / PC 五端身份；国内更新加速升级可用镜像节点与 `1.8s` 极速测活。\n\n---",
   "htmlUrl": "https://github.com/HaydenXue/puretone/releases/tag/desktop-v2.9.0-beta.3",
   "installerFileName": "MELUNE-v2.9.0-beta.3-x64-setup.exe",
-  "installerSizeBytes": 7098713,
-  "installerSha256": "abf557b1ffad2e133c588886b4fcf0d7765ec5ec0607187962f0c90a81d4d0be",
+  "installerSizeBytes": 5411860,
+  "installerSha256": "d1e58a54642cfe66cd1b30e2f0dfdf36c9cb5188272a5a4908dd633804fb1464",
   "installerDownloadUrl": "https://github.com/HaydenXue/puretone/releases/download/desktop-v2.9.0-beta.3/MELUNE-v2.9.0-beta.3-x64-setup.exe",
   "portableFileName": "MELUNE-v2.9.0-beta.3-Windows-x64-Portable.zip",
-  "portableSizeBytes": 8050212,
-  "portableSha256": "7cde1f41cc3ab370a2c2fe1c680fe96bebe7b8a2e0a4a3d48503087ac8529217",
+  "portableSizeBytes": 6422625,
+  "portableSha256": "154dd2bc97f2e10457ef32d8abb5c58013620b38887bc1660767d0ea5126ca18",
   "portableDownloadUrl": "https://github.com/HaydenXue/puretone/releases/download/desktop-v2.9.0-beta.3/MELUNE-v2.9.0-beta.3-Windows-x64-Portable.zip"
 }
