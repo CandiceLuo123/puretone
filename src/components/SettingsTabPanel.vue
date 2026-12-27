@@ -78,7 +78,7 @@ const plugins = usePluginsStore();
 const ui = useUiStore();
 const { t } = useI18n();
 
-type SettingsCategoryId = 'appearance' | 'audio' | 'lyrics' | 'system' | 'updates' | 'about';
+type SettingsCategoryId = 'appearance' | 'audio' | 'lyrics' | 'system' | 'about';
 
 const activeCategory = ref<SettingsCategoryId>('appearance');
 const searchQuery = ref('');
@@ -246,7 +246,7 @@ const directoryItems = computed<
     id: 'appearance',
     group: 'primary',
     title: '外观与液态玻璃',
-    shortTitle: '外观玻璃',
+    shortTitle: '外观',
     subtitle: '深浅主题、强调色、通透折射与 3D 重力感应',
     badge: `${appearanceOptions.value.find((o) => o.id === settings.appearance)?.label || ''} · ${activeGlassPresetLabel.value}`,
     icon: iconPalette,
@@ -257,18 +257,18 @@ const directoryItems = computed<
     id: 'audio',
     group: 'primary',
     title: '音频与音源',
-    shortTitle: '音频音源',
-    subtitle: '无损音质、EQ 音效、独占直通与多音源排序',
+    shortTitle: '音频',
+    subtitle: '无损音质、EQ 音效、位完美直通与多音源排序',
     badge: audioEntryBadge.value,
     icon: iconAdjustments,
     toneClass: 'st-tone-audio-grad',
-    keywords: '音质 音效 EQ 均衡器 空间 音源 优先级 FLAC Hi-Res USB DAC 独占 audio quality source',
+    keywords: '音质 音效 EQ 均衡器 空间 音源 优先级 FLAC Hi-Res USB DAC 独占 位完美 audio quality source',
   },
   {
     id: 'lyrics',
     group: 'primary',
     title: '歌词与播放体验',
-    shortTitle: '歌词播放',
+    shortTitle: '歌词',
     subtitle: '逐字卡拉OK、景深虚化、声明过滤、悬浮歌词与锁屏',
     badge: `${settings.lyricRenderMode === 'line' ? '逐行' : '逐字'} · ${settings.desktopLyricsEnabled ? '悬浮已开' : '常亮设置'}`,
     icon: iconMusic,
@@ -279,35 +279,24 @@ const directoryItems = computed<
     id: 'system',
     group: 'primary',
     title: '存储、保活与通用',
-    shortTitle: '存储系统',
+    shortTitle: '系统',
     subtitle: '缓存上限、后台白名单、设备形态与多语言',
     badge: `${cacheUsedLabel.value} / ${cacheLimitLabel.value}`,
     icon: iconDatabase,
     toneClass: 'st-tone-blue',
-    keywords: '缓存 清理 存储 保活 电池 通知 权限 焦点 车机 电视 形态 震动 触感 语言 cache storage language',
-  },
-  {
-    id: 'updates',
-    group: 'secondary',
-    title: '更新与国内加速',
-    shortTitle: '更新加速',
-    subtitle: '检查新版、测试通道、国内镜像测速与自定义节点',
-    badge: ui.availableUpdateVersion ? `新版 v${ui.availableUpdateVersion}` : `v${appVersion.value}`,
-    icon: iconDownload,
-    toneClass: 'st-tone-emerald',
-    hasDot: Boolean(ui.availableUpdateVersion),
-    keywords: '更新 升级 测试版 正式版 国内 加速 镜像 测速 节点 代理 GFW update mirror beta stable',
+    keywords: '缓存 清理 存储 保活 电池 通知 权限 焦点 车机 形态 震动 触感 语言 cache storage language',
   },
   {
     id: 'about',
     group: 'secondary',
-    title: '关于弥音与开源共建',
-    shortTitle: '关于弥音',
-    subtitle: '官方交流群、开源仓库、免责声明与诊断信息',
-    badge: 'GPL-3.0',
+    title: '更新与关于',
+    shortTitle: '关于',
+    subtitle: '版本检查、国内加速测速、交流群与开源共建',
+    badge: ui.availableUpdateVersion ? `新版 v${ui.availableUpdateVersion}` : `v${appVersion.value}`,
     icon: iconInfoCircle,
     toneClass: 'st-tone-indigo',
-    keywords: '关于 弥音 作者 群 QQ 交流 通知 GitHub 贡献 开源 免责 诊断 about melune',
+    hasDot: Boolean(ui.availableUpdateVersion),
+    keywords: '更新 升级 测试版 正式版 国内 加速 镜像 测速 节点 代理 GFW 关于 弥音 作者 群 QQ 交流 通知 GitHub 贡献 开源 免责 诊断 update mirror beta stable about melune',
   },
 ]);
 
@@ -325,23 +314,54 @@ const filteredDirectoryItems = computed(() => {
   );
 });
 
-const activeCategoryMeta = computed(
-  () => directoryItems.value.find((item) => item.id === activeCategory.value) || directoryItems.value[0],
-);
+const CATEGORY_ORDER: SettingsCategoryId[] = ['appearance', 'audio', 'lyrics', 'system', 'about'];
+const visitedCategories = ref<Record<SettingsCategoryId, boolean>>({
+  appearance: true,
+  audio: false,
+  lyrics: false,
+  system: false,
+  about: false,
+});
+const categorySlideDir = ref<'forward' | 'backward'>('forward');
+const categoryAnimKey = ref(0);
+
+const activeCategoryIndex = computed(() => {
+  const idx = CATEGORY_ORDER.indexOf(activeCategory.value);
+  return idx >= 0 ? idx : 0;
+});
 
 function selectCategory(id: SettingsCategoryId) {
   if (activeCategory.value === id && !searchQuery.value) return;
   echoSystem.haptic('selection');
+  const prevIdx = CATEGORY_ORDER.indexOf(activeCategory.value);
+  const nextIdx = CATEGORY_ORDER.indexOf(id);
+  categorySlideDir.value = nextIdx >= prevIdx ? 'forward' : 'backward';
+  visitedCategories.value[id] = true;
   searchQuery.value = '';
   activeCategory.value = id;
+  categoryAnimKey.value += 1;
 }
 
-function showCategorySection(id: SettingsCategoryId): boolean {
+function isCategoryMounted(id: SettingsCategoryId | 'updates'): boolean {
+  const mapped: SettingsCategoryId = id === 'updates' ? 'about' : id;
   if (normalizedSettingsSearch.value) {
-    return filteredDirectoryItems.value.some((item) => item.id === id);
+    return filteredDirectoryItems.value.some((item) => item.id === mapped);
   }
-  return activeCategory.value === id;
+  return Boolean(visitedCategories.value[mapped] || activeCategory.value === mapped);
 }
+
+function showCategorySection(id: SettingsCategoryId | 'updates'): boolean {
+  const mapped: SettingsCategoryId = id === 'updates' ? 'about' : id;
+  if (normalizedSettingsSearch.value) {
+    return filteredDirectoryItems.value.some((item) => item.id === mapped);
+  }
+  return activeCategory.value === mapped;
+}
+
+const activePaneSlideClass = computed(() => {
+  if (normalizedSettingsSearch.value || categoryAnimKey.value === 0) return '';
+  return categorySlideDir.value === 'forward' ? 'st-pane-slide-right' : 'st-pane-slide-left';
+});
 
 async function handleProbeMirrors() {
   if (probingMirrors.value) return;
@@ -675,38 +695,32 @@ async function handleCopyDiagnostics() {
       </button>
     </div>
 
-    <!-- Horizontal Scrollable Category Pills (1-Tap Direct Access, Zero Subpage Maze!) -->
-    <div class="am-hscroll flex items-center gap-2 -mx-4 px-4 py-0.5" data-settings-category-pills>
+    <!-- Clean 5-Item Single-Row Category Strip with GPU Sliding Indicator Pill (Zero Flash, Zero Overflow!) -->
+    <div
+      class="st-cat-strip relative grid grid-cols-5 p-1 rounded-[16px] bg-[var(--bg-subtle)]"
+      role="tablist"
+      data-settings-category-pills
+    >
+      <div
+        v-show="!normalizedSettingsSearch"
+        class="st-cat-thumb"
+        aria-hidden="true"
+        :style="{ transform: `translate3d(${activeCategoryIndex * 100}%, 0, 0)` }"
+      />
       <button
         v-for="item in directoryItems"
         :key="item.id"
         type="button"
-        class="st-cat-pill am-tap shrink-0"
+        role="tab"
+        :aria-selected="!normalizedSettingsSearch && activeCategory === item.id"
+        class="st-cat-pill relative z-1 shrink-0"
         :class="!normalizedSettingsSearch && activeCategory === item.id ? 'is-active' : ''"
         :data-settings-cat-pill="item.id"
         @click="selectCategory(item.id)"
       >
-        <span class="st-cat-pill-icon" :class="item.toneClass">
-          <Icon :icon="item.icon" class="w-3 h-3 text-white" />
-        </span>
-        <span class="whitespace-nowrap">{{ item.shortTitle }}</span>
+        <span class="whitespace-nowrap truncate">{{ item.shortTitle }}</span>
         <span v-if="item.hasDot" class="w-1.5 h-1.5 rounded-full bg-[#ff3b30] shrink-0" />
       </button>
-    </div>
-
-    <!-- Active Category Contextual Caption (when not searching) -->
-    <div v-if="!normalizedSettingsSearch && activeCategoryMeta" class="px-1 flex items-center justify-between gap-2">
-      <div class="min-w-0">
-        <div class="text-[15px] font-bold tracking-tight text-[var(--text-primary)] truncate">
-          {{ activeCategoryMeta.title }}
-        </div>
-        <div class="text-[11.5px] text-[var(--text-secondary)] truncate mt-0.5">
-          {{ activeCategoryMeta.subtitle }}
-        </div>
-      </div>
-      <span class="px-2.5 py-0.5 rounded-full bg-[var(--bg-subtle)] text-[11px] font-semibold text-[var(--text-secondary)] shrink-0 max-w-[132px] truncate">
-        {{ activeCategoryMeta.badge }}
-      </span>
     </div>
 
     <!-- Empty Search Notice -->
@@ -717,10 +731,16 @@ async function handleCopyDiagnostics() {
       未找到与「{{ searchQuery }}」相关的设置项
     </div>
 
-    <Transition name="st-pane-fade" mode="out-in">
-      <div :key="normalizedSettingsSearch ? `search:${normalizedSettingsSearch}` : activeCategory" class="space-y-3.5">
+    <!-- Persistent Lazy-Mounted v-show Panes (zero blank flash, zero AudioEngineSettingsPanel unmount/remount!) -->
+    <div class="space-y-3.5 st-panes-host">
       <!-- ==================== CATEGORY 1: 外观与液态玻璃 ==================== -->
-      <section v-if="showCategorySection('appearance')" class="space-y-1.5" data-settings-group="appearance">
+      <section
+        v-if="isCategoryMounted('appearance')"
+        v-show="showCategorySection('appearance')"
+        class="space-y-1.5"
+        :class="showCategorySection('appearance') ? activePaneSlideClass : ''"
+        data-settings-group="appearance"
+      >
         <div class="st-card divide-y divide-[var(--hairline)]">
 
         <!-- Visual 3-Card Theme Picker -->
@@ -864,7 +884,13 @@ async function handleCopyDiagnostics() {
     </section>
 
     <!-- ==================== CATEGORY 2: 音频与音源 ==================== -->
-    <section v-if="showCategorySection('audio')" class="space-y-3" data-settings-group="audio">
+    <section
+      v-if="isCategoryMounted('audio')"
+      v-show="showCategorySection('audio')"
+      class="space-y-3"
+      :class="showCategorySection('audio') ? activePaneSlideClass : ''"
+      data-settings-group="audio"
+    >
       <div class="st-card divide-y divide-[var(--hairline)]">
         <button
           type="button"
@@ -931,7 +957,13 @@ async function handleCopyDiagnostics() {
     </section>
 
     <!-- ==================== CATEGORY 3: 歌词与播放体验 ==================== -->
-    <section v-if="showCategorySection('lyrics')" class="space-y-1.5" data-settings-group="playback">
+    <section
+      v-if="isCategoryMounted('lyrics')"
+      v-show="showCategorySection('lyrics')"
+      class="space-y-1.5"
+      :class="showCategorySection('lyrics') ? activePaneSlideClass : ''"
+      data-settings-group="playback"
+    >
       <div class="st-card divide-y divide-[var(--hairline)]">
 
         <!-- Lyric Render Mode & Font Size -->
@@ -1125,7 +1157,13 @@ async function handleCopyDiagnostics() {
     </section>
 
     <!-- ==================== CATEGORY 4: 存储、保活与通用 ==================== -->
-    <section v-if="showCategorySection('system')" class="space-y-1.5" data-settings-group="system">
+    <section
+      v-if="isCategoryMounted('system')"
+      v-show="showCategorySection('system')"
+      class="space-y-1.5"
+      :class="showCategorySection('system') ? activePaneSlideClass : ''"
+      data-settings-group="system"
+    >
       <div class="st-card divide-y divide-[var(--hairline)]">
         <!-- Audio Cache Limit & Clear -->
         <div class="px-4 py-3.5 space-y-2.5">
@@ -1288,7 +1326,13 @@ async function handleCopyDiagnostics() {
     </section>
 
     <!-- ==================== CATEGORY 5: 更新与国内加速 ==================== -->
-    <section v-if="showCategorySection('updates')" class="space-y-3" data-settings-update>
+    <section
+      v-if="isCategoryMounted('updates')"
+      v-show="showCategorySection('updates')"
+      class="space-y-3"
+      :class="showCategorySection('updates') ? activePaneSlideClass : ''"
+      data-settings-update
+    >
       <div class="st-card divide-y divide-[var(--hairline)]">
         <!-- Hero Version & One-Tap Update Check -->
         <div class="px-4 py-3.5 space-y-2.5">
@@ -1446,7 +1490,13 @@ async function handleCopyDiagnostics() {
     </section>
 
     <!-- ==================== CATEGORY 6: 关于弥音与开源共建 ==================== -->
-    <section v-if="showCategorySection('about')" class="space-y-2.5" data-settings-about>
+    <section
+      v-if="isCategoryMounted('about')"
+      v-show="showCategorySection('about')"
+      class="space-y-2.5"
+      :class="showCategorySection('about') ? activePaneSlideClass : ''"
+      data-settings-about
+    >
       <!-- Compact MELUNE Brand & Author Card -->
       <div class="st-card divide-y divide-[var(--hairline)]" data-about-author-card>
         <div class="px-4 py-3.5 space-y-2.5">
@@ -1593,8 +1643,7 @@ async function handleCopyDiagnostics() {
         </button>
       </div>
     </section>
-      </div>
-    </Transition>
+    </div>
   </div>
 </template>
 
@@ -1607,58 +1656,86 @@ async function handleCopyDiagnostics() {
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.24);
 }
 
-.st-cat-pill {
-  height: 36px;
-  padding: 0 13px 0 7px;
-  border-radius: 999px;
-  border: 0.5px solid var(--hairline);
+.st-cat-strip {
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.st-cat-thumb {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 8px) / 5);
+  border-radius: 12px;
   background: var(--bg-card);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+  pointer-events: none;
+  z-index: 0;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dark .st-cat-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+}
+
+.st-cat-pill {
+  height: 32px;
+  padding: 0 4px;
+  border-radius: 12px;
+  border: 0;
+  background: transparent;
   color: var(--text-secondary);
   font-size: 12.5px;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
-  gap: 6.5px;
+  justify-content: center;
+  gap: 4px;
   cursor: pointer;
-  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
-  transition: background-color 200ms ease, color 180ms ease, border-color 180ms ease, box-shadow 200ms ease, transform 200ms var(--spring-coda);
+  transform: translateZ(0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transition: color 160ms ease;
 }
 
 .st-cat-pill.is-active {
-  background: var(--accent);
-  color: var(--accent-fg);
-  border-color: transparent;
-  box-shadow: 0 6px 16px rgba(var(--accent-rgb, 52, 86, 190), 0.26);
+  color: var(--text-primary);
 }
 
-.st-cat-pill-icon {
-  width: 22px;
-  height: 22px;
-  border-radius: 999px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
+.dark .st-cat-pill.is-active {
+  color: #ffffff;
 }
 
-.st-cat-pill.is-active .st-cat-pill-icon {
-  background: rgba(255, 255, 255, 0.22) !important;
-  box-shadow: none;
+.st-panes-host {
+  overflow-x: hidden;
 }
 
-.st-pane-fade-enter-active {
-  transition: opacity 200ms ease, transform 240ms var(--spring-coda, cubic-bezier(0.22, 1.08, 0.36, 1));
+@keyframes stPaneSlideRight {
+  from {
+    transform: translate3d(14px, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
 }
-.st-pane-fade-leave-active {
-  transition: opacity 120ms ease, transform 130ms ease;
+
+@keyframes stPaneSlideLeft {
+  from {
+    transform: translate3d(-14px, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
 }
-.st-pane-fade-enter-from {
-  opacity: 0;
-  transform: translate3d(0, 8px, 0);
+
+.st-pane-slide-right {
+  animation: stPaneSlideRight 150ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-.st-pane-fade-leave-to {
-  opacity: 0;
-  transform: translate3d(0, -4px, 0);
+
+.st-pane-slide-left {
+  animation: stPaneSlideLeft 150ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .st-group-head {
   display: flex;

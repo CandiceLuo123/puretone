@@ -169,6 +169,7 @@ function getRawShiftedTimeMs(): number {
 
 const viewportRef = ref<HTMLElement | null>(null);
 const canvasRef = ref<HTMLCanvasElement | null>(null);
+const canvasGen = ref(0);
 
 // Zero-DOM-diff Canvas Engine State
 let ctx2d: CanvasRenderingContext2D | null = null;
@@ -215,8 +216,8 @@ let userScrolling = false;
 let isTouching = false;
 let scrollY = 0;
 
-// 120Hz Critically-Damped Spring Scroller + Inertial Momentum
-const SPRING_OMEGA = 10.5;
+// 120Hz Critically-Damped Apple Music Fluid Spring Scroller + Inertial Momentum
+const SPRING_OMEGA = 7.2;
 let springActive = false;
 let springTargetY = 0;
 let springVelocity = 0;
@@ -260,7 +261,51 @@ function getMaxScrollY(): number {
 }
 
 function clampScrollY(y: number): number {
+  if (!Number.isFinite(y)) return 0;
   return Math.max(0, Math.min(getMaxScrollY(), y));
+}
+
+function sanitizeScrollState() {
+  if (!Number.isFinite(scrollY)) scrollY = 0;
+  if (!Number.isFinite(springTargetY)) springTargetY = scrollY;
+  if (!Number.isFinite(springVelocity)) {
+    springVelocity = 0;
+    springActive = false;
+  }
+  if (!Number.isFinite(inertiaVelocity)) inertiaVelocity = 0;
+}
+
+function recoverCanvasSurface(forceRebuildDom = false) {
+  sanitizeScrollState();
+  ctx2d = null;
+  if (forceRebuildDom) {
+    viewportW = 0;
+    viewportH = 0;
+    docLayout = null;
+    canvasGen.value += 1;
+  }
+  void nextTick(() => {
+    syncCanvasResolution(true);
+    drawNow();
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => {
+        syncCanvasResolution(false);
+        drawNow();
+        ensureRafRunning();
+      });
+    }
+  });
+}
+
+function onCanvasContextLost(e: Event) {
+  e.preventDefault();
+  recoverCanvasSurface(true);
+}
+
+function onDocumentVisibilityChange() {
+  if (typeof document !== 'undefined' && !document.hidden && props.active) {
+    recoverCanvasSurface(true);
+  }
 }
 
 function cancelMotion() {
@@ -270,16 +315,9 @@ function cancelMotion() {
 }
 
 function rebuildEdgeMask() {
-  if (!ctx2d || viewportH < 40) {
-    edgeMaskGradient = null;
-    return;
-  }
-  const grad = ctx2d.createLinearGradient(0, 0, 0, viewportH);
-  grad.addColorStop(0, 'rgba(0, 0, 0, 0)');
-  grad.addColorStop(0.09, 'rgba(0, 0, 0, 1)');
-  grad.addColorStop(0.86, 'rgba(0, 0, 0, 1)');
-  grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  edgeMaskGradient = grad;
+  // Edge vertical feathering is computed purely per-line via computeEdgeFadeAlpha() inside renderLyricCanvas():
+  // zero per-frame destination-in SaveLayer and zero CSS FBO mask -> locked 120Hz & immune to Android Skia blank-canvas bug.
+  edgeMaskGradient = null;
 }
 
 function rebuildLayout(snapToActive = false) {
@@ -343,16 +381,24 @@ function syncCanvasResolution(forceSnap = false) {
   const nextH = Math.round(rect.height);
   if (nextW < 20 || nextH < 20) return;
 
-  const nextDpr = Math.min(typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1, 3);
-  const changed = nextW !== viewportW || nextH !== viewportH || nextDpr !== dpr;
+  const nextDpr = Math.min(typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1, 2);
+  const expectedW = Math.round(nextW * nextDpr);
+  const expectedH = Math.round(nextH * nextDpr);
+  const changed =
+    nextW !== viewportW ||
+    nextH !== viewportH ||
+    nextDpr !== dpr ||
+    canvas.width !== expectedW ||
+    canvas.height !== expectedH ||
+    !ctx2d;
   if (!changed && docLayout) return;
 
   viewportW = nextW;
   viewportH = nextH;
   dpr = nextDpr;
 
-  canvas.width = Math.round(viewportW * dpr);
-  canvas.height = Math.round(viewportH * dpr);
+  canvas.width = expectedW;
+  canvas.height = expectedH;
   canvas.style.width = `${viewportW}px`;
   canvas.style.height = `${viewportH}px`;
 
@@ -366,7 +412,17 @@ function syncCanvasResolution(forceSnap = false) {
 }
 
 function drawNow() {
-  if (!ctx2d || !docLayout || viewportW < 20 || viewportH < 20) return;
+  const canvas = canvasRef.value;
+  if (!canvas || viewportW < 20 || viewportH < 20) return;
+  if (canvas.width < 20 || canvas.height < 20) {
+    syncCanvasResolution(true);
+    return;
+  }
+  if (!ctx2d) {
+    ctx2d = canvas.getContext('2d', { alpha: true });
+  }
+  if (!ctx2d || !docLayout) return;
+  sanitizeScrollState();
   ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
   const accentHex =
     settings.accentMode === 'classic-red'
@@ -441,8 +497,10 @@ function syncClock(forceSnap = false): boolean {
 }
 
 function stepPhysics(dtSec: number) {
+  sanitizeScrollState();
+  const safeDtSec = Number.isFinite(dtSec) ? dtSec : 1 / 120;
   const maxDt = settings.liquidGlassPreset === 'off' ? 0.12 : 0.05;
-  const dt = Math.max(0.001, Math.min(maxDt, dtSec));
+  const dt = Math.max(0.001, Math.min(maxDt, safeDtSec));
 
   if (springActive && !userScrolling && !isTouching) {
     const x = scrollY - springTargetY;
@@ -574,6 +632,7 @@ function ensureRafRunning() {
 }
 
 function snapToActiveNow() {
+  sanitizeScrollState();
   userScrolling = false;
   if (scrollResumeTimer) {
     clearTimeout(scrollResumeTimer);
@@ -582,6 +641,10 @@ function snapToActiveNow() {
   cancelMotion();
   displayTimeMs = -1;
   syncClock(true);
+  // Always re-acquire 2D context on re-entry in case Android WebView evicted the GPU surface while inactive
+  if (canvasRef.value) {
+    ctx2d = canvasRef.value.getContext('2d', { alpha: true });
+  }
   void nextTick(() => {
     syncCanvasResolution(true);
     if (lineAlphas.length) {
@@ -589,7 +652,15 @@ function snapToActiveNow() {
     }
     scrollToActive(false);
     drawNow();
-    ensureRafRunning();
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(() => {
+        syncCanvasResolution(false);
+        drawNow();
+        ensureRafRunning();
+      });
+    } else {
+      ensureRafRunning();
+    }
   });
 }
 
@@ -959,6 +1030,23 @@ watch(
 );
 
 watch(
+  () => player.lyricsLoading,
+  (loading) => {
+    if (!loading && props.active) {
+      void nextTick(() => {
+        syncCanvasResolution(true);
+        drawNow();
+        requestAnimationFrame(() => {
+          syncCanvasResolution(false);
+          drawNow();
+          ensureRafRunning();
+        });
+      });
+    }
+  },
+);
+
+watch(
   () => props.active,
   (isActive) => {
     if (isActive) snapToActiveNow();
@@ -970,6 +1058,9 @@ watch(
 onMounted(() => {
   if (props.active) {
     snapToActiveNow();
+  }
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', onDocumentVisibilityChange);
   }
   if (typeof ResizeObserver !== 'undefined' && viewportRef.value) {
     resizeObserver = new ResizeObserver(() => {
@@ -987,6 +1078,9 @@ onUnmounted(() => {
   clearLongPressTimer();
   if (scrollResumeTimer) clearTimeout(scrollResumeTimer);
   if (tapPulseTimer) clearTimeout(tapPulseTimer);
+  if (typeof document !== 'undefined') {
+    document.removeEventListener('visibilitychange', onDocumentVisibilityChange);
+  }
   resizeObserver?.disconnect();
   resizeObserver = null;
 });
@@ -1017,9 +1111,11 @@ onUnmounted(() => {
     </div>
 
     <canvas
+      :key="canvasGen"
       v-show="!player.lyricsLoading && displayedLines.length > 0"
       ref="canvasRef"
       class="krc-canvas"
+      @contextlost="onCanvasContextLost"
       @touchstart.passive="onTouchStart"
       @touchmove.passive="onTouchMove"
       @touchend.passive="onTouchEnd"

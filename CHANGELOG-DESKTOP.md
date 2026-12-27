@@ -1,5 +1,21 @@
 # 弥音 · MELUNE PC 桌面端更新日志
 
+## desktop-v2.9.0-beta.4
+
+### PC 悬浮底栏 SVG 内置柔焦真水滴折射 · 音效/接力/扩展中心零重叠零闪烁转场 · 异步防卡死打开外链 · 真 120Hz 防消失自愈歌词与扩展音源诊断（Issues #110 / #112）
+
+- **PC 宽悬浮底栏升级为「SVG 内置柔焦 + 真水滴 Snell 折射」晶莹玻璃（Issue #110）**：
+  - 将 `<feGaussianBlur stdDeviation="7" edgeMode="duplicate">` 直接内嵌进 SVG `<filter>` 位于 `feDisplacementMap` 之前，彻底解决 Windows WebView2 外层 CSS `blur()` 被丢弃的问题——同时呈现 **真实水滴弯曲边缘折射、RGB 棱镜高光与柔和 bokeh 防透底**，兼顾极致液态水滴质感与列表可读性。
+- **全界面零重叠、零闪烁切页体验（Issue #112）**：
+  - 为桌面浮窗显式定义 100% 实底 `--dt-popover-solid`，并将 `DesktopAudioFxPopover`、`DesktopConnectView` 统一升级为即时隐藏离场页 + 150ms 14px 单页轻滑入，彻底杜绝 EQ 均衡器、空间音效与弥音接力切页时双页叠字或整块闪烁；
+  - 桌面端「扩展中心（已安装 / 扩展商店）」改用懒加载常驻 `v-show` 保活，切页告别 DOM 销毁重建与整页闪屏。
+- **彻底解决点击「查看源码网站」异常卡死**：
+  - Rust Tauri `echo_sys_open_external`、`echo_sys_open_folder`、`echo_sys_reveal_in_folder` 与缓存目录打开命令全面升级为 `async fn` + `tokio::task::spawn_blocking`，杜绝阻塞主线程导致整个应用假死。
+- **真 120Hz 零遮罩防消失自愈歌词引擎 & 扩展音源实时诊断**：
+  - 彻底移除多层嵌套 CSS `mask-image` 与逐帧离屏合成，改用零开销逐行数学 `smoothstep` 边缘羽化、移除常规帧 `shadowBlur` 并新增 `visibilitychange` / `contextlost` 画布自愈机制，滚动更跟手且杜绝歌词偶发永久消失；「扩展可用音源」弹窗新增各插件扫描状态与一键去配置指引，并合并合规同曲异版候选。
+
+---
+
 ## desktop-v2.9.0-beta.3
 
 ### macOS Tahoe 柔雾水滴底栏防重字 · 后台挂机 CPU < 0.5% · 桌面中文品牌统一「弥音」· 去除信号链路卡片与静默同步官方听歌时长 · 自定音源 v2.0（Issues #103 / #105 / #108 / #109）

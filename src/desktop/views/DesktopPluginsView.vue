@@ -283,14 +283,24 @@ watch(
   { immediate: true },
 );
 
-watch(activeTab, (tab) => {
-  if (tab === 'store') {
-    listCollapsed.value = false;
-    batchMode.value = false;
-    selectedBatchIds.value = [];
-    batchConfirmUninstall.value = false;
-  }
+const visitedTabs = ref<Record<'installed' | 'store', boolean>>({
+  installed: activeTab.value === 'installed',
+  store: activeTab.value === 'store',
 });
+
+watch(
+  activeTab,
+  (tab) => {
+    visitedTabs.value[tab] = true;
+    if (tab === 'store') {
+      listCollapsed.value = false;
+      batchMode.value = false;
+      selectedBatchIds.value = [];
+      batchConfirmUninstall.value = false;
+    }
+  },
+  { immediate: true },
+);
 
 watch(
   [activeTab, visibleInstalled, visibleStore],
@@ -739,8 +749,8 @@ onMounted(() => {
         class="w-[300px] xl:w-[336px] shrink-0 h-full overflow-y-auto dt-scroll pr-3 border-r border-[var(--dt-hairline)] space-y-1.5"
         data-desktop-ext-list
       >
-        <!-- Installed Desktop Extensions (Unified 4 Categories + Batch Management) -->
-        <template v-if="activeTab === 'installed'">
+        <!-- Installed Desktop Extensions (Persistent Lazy v-show — Zero DOM Rebuild Flash!) -->
+        <div v-if="visitedTabs.installed" v-show="activeTab === 'installed'" class="space-y-1.5">
           <div
             v-if="!visibleInstalled.length"
             class="py-16 px-4 text-center space-y-3 text-[var(--text-secondary)]"
@@ -939,10 +949,10 @@ onMounted(() => {
               </div>
             </div>
           </template>
-        </template>
+        </div>
 
-        <!-- Filtered Desktop-Compatible Store -->
-        <template v-else>
+        <!-- Filtered Desktop-Compatible Store (Persistent Lazy v-show — Zero DOM Rebuild Flash!) -->
+        <div v-if="visitedTabs.store" v-show="activeTab === 'store'" class="space-y-1.5">
           <div
             v-if="thirdPartyRegistries.length > 0"
             class="flex items-center gap-1.5 flex-wrap pb-2 mb-1 border-b border-[var(--dt-hairline)]"
@@ -1101,7 +1111,7 @@ onMounted(() => {
               </div>
             </div>
           </div>
-        </template>
+        </div>
       </aside>
 
       <!-- Right Native Detail & Live Extension Surface -->

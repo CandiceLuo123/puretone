@@ -75,7 +75,8 @@ const removeBeforeEach = router.beforeEach((to, from) => {
   } else if (toDepth < fromDepth) {
     transitionName.value = 'ios-pop';
   } else {
-    transitionName.value = 'ios-tab';
+    // Apple Music native instant top-level TabBar switch (eliminates Issue #112 tab flicker/jank!)
+    transitionName.value = 'ios-instant';
   }
 });
 

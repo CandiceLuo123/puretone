@@ -475,13 +475,43 @@ export function computeDesiredScrollY(
   activeIndex: number,
   viewportHeight: number,
 ): number {
-  const maxScroll = Math.max(0, doc.totalHeight - viewportHeight);
+  const safeH = Number.isFinite(viewportHeight) ? Math.max(0, viewportHeight) : 0;
+  const maxScroll = Math.max(0, (Number.isFinite(doc.totalHeight) ? doc.totalHeight : 0) - safeH);
   if (activeIndex < 0 || activeIndex >= doc.lines.length) {
     return 0;
   }
   const line = doc.lines[activeIndex];
-  const anchorY = viewportHeight * doc.metrics.anchorRatio;
-  return Math.max(0, Math.min(maxScroll, line.y - anchorY));
+  const anchorY = safeH * doc.metrics.anchorRatio;
+  const target = line.y - anchorY;
+  if (!Number.isFinite(target)) return 0;
+  return Math.max(0, Math.min(maxScroll, target));
+}
+
+/**
+ * Pure mathematical per-line vertical edge feathering (0ms GPU cost, ZERO CSS mask-image FBO,
+ * ZERO destination-in SaveLayer). Smoothly fades lyric lines near the top & bottom viewport edges
+ * while remaining physically immune to Android Skia mask/canvas texture blackouts.
+ */
+export function computeEdgeFadeAlpha(
+  screenY: number,
+  lineHeight: number,
+  viewportHeight: number,
+): number {
+  if (!Number.isFinite(screenY) || !Number.isFinite(viewportHeight) || viewportHeight < 80) return 1;
+  const topFadePx = Math.min(54, viewportHeight * 0.11);
+  const bottomFadePx = Math.min(68, viewportHeight * 0.14);
+  const centerY = screenY + Math.min(lineHeight * 0.45, 22);
+  let fade = 1;
+  if (centerY < topFadePx) {
+    const t = Math.max(0, Math.min(1, centerY / Math.max(1, topFadePx)));
+    fade *= t * t * (3 - 2 * t);
+  }
+  const distBottom = viewportHeight - centerY;
+  if (distBottom < bottomFadePx) {
+    const t = Math.max(0, Math.min(1, distBottom / Math.max(1, bottomFadePx)));
+    fade *= t * t * (3 - 2 * t);
+  }
+  return fade;
 }
 
 export interface CanvasRenderParams {
@@ -621,7 +651,8 @@ export function renderLyricCanvas(params: CanvasRenderParams): void {
     accentHex,
   } = params;
   ctx.clearRect(0, 0, viewportWidth, viewportHeight);
-  if (!doc.lines.length) return;
+  if (!doc.lines.length || !Number.isFinite(viewportWidth) || !Number.isFinite(viewportHeight)) return;
+  const safeScrollY = Number.isFinite(scrollY) ? scrollY : 0;
 
   const isLight = theme === 'light';
   const inkRgb = isLight ? '15, 23, 42' : '255, 255, 255';
@@ -632,8 +663,8 @@ export function renderLyricCanvas(params: CanvasRenderParams): void {
   ctx.textBaseline = 'top';
   ctx.textAlign = 'left';
 
-  const cullTop = scrollY - 96;
-  const cullBottom = scrollY + viewportHeight + 96;
+  const cullTop = safeScrollY - 96;
+  const cullBottom = safeScrollY + viewportHeight + 96;
 
   for (let i = 0; i < doc.lines.length; i += 1) {
     const line = doc.lines[i];
@@ -649,11 +680,13 @@ export function renderLyricCanvas(params: CanvasRenderParams): void {
             params.lineTransitionDir || 1,
           )
         : 0;
-    const screenY = line.y - scrollY + cascadeY;
+    const screenY = line.y - safeScrollY + cascadeY;
     const isActive = i === activeIndex;
     const isHovered = i === hoverIndex;
+    const edgeFade = isActive ? Math.max(0.35, computeEdgeFadeAlpha(screenY, line.height, viewportHeight)) : computeEdgeFadeAlpha(screenY, line.height, viewportHeight);
+    if (edgeFade <= 0.015) continue;
     const rawAlpha = i < alphas.length ? alphas[i] : getTargetLineAlpha(i, activeIndex, false);
-    const baseAlpha = isHovered ? Math.max(rawAlpha, 0.88) : isLight ? Math.max(0.28, rawAlpha) : rawAlpha;
+    const baseAlpha = (isHovered ? Math.max(rawAlpha, 0.88) : isLight ? Math.max(0.28, rawAlpha) : rawAlpha) * edgeFade;
     const useKaraoke = renderMode === 'karaoke' && isActive && line.hasWords;
 
     // Subtle hover highlight background ONLY (seek timestamp pill is rendered once by KrcLyricsView.vue -> zero 0:40 overlap!)
@@ -701,18 +734,17 @@ export function renderLyricCanvas(params: CanvasRenderParams): void {
 
         const hasGlow = rowGlowAlpha > 0.02;
         if (sweepW >= row.width - 0.25) {
-          ctx.save();
           if (hasGlow) {
+            ctx.save();
             ctx.shadowColor = `rgba(${activeInkRgb}, ${(rowGlowAlpha * 0.85).toFixed(3)})`;
-            ctx.shadowBlur = 10;
-          } else if (!isLight) {
-            ctx.shadowColor = 'rgba(0, 0, 0, 0.24)';
-            ctx.shadowBlur = 8;
+            ctx.shadowBlur = 9;
+            ctx.shadowOffsetX = 0;
+            ctx.shadowOffsetY = 0;
+            ctx.fillText(row.text, row.x, screenY + row.y);
+            ctx.restore();
+          } else {
+            ctx.fillText(row.text, row.x, screenY + row.y);
           }
-          ctx.shadowOffsetX = 0;
-          ctx.shadowOffsetY = 0;
-          ctx.fillText(row.text, row.x, screenY + row.y);
-          ctx.restore();
         } else {
           ctx.save();
           ctx.beginPath();
@@ -720,31 +752,20 @@ export function renderLyricCanvas(params: CanvasRenderParams): void {
           ctx.clip();
           if (hasGlow) {
             ctx.shadowColor = `rgba(${activeInkRgb}, ${(rowGlowAlpha * 0.85).toFixed(3)})`;
-            ctx.shadowBlur = 10;
-          } else if (!isLight) {
-            ctx.shadowColor = 'rgba(0, 0, 0, 0.22)';
-            ctx.shadowBlur = 7;
+            ctx.shadowBlur = 9;
+            ctx.shadowOffsetX = 0;
+            ctx.shadowOffsetY = 0;
           }
-          ctx.shadowOffsetX = 0;
-          ctx.shadowOffsetY = 0;
           ctx.fillText(row.text, row.x, screenY + row.y);
           ctx.restore();
         }
       }
     } else {
-      ctx.save();
-      if (isActive && !isLight) {
-        ctx.shadowColor = 'rgba(0, 0, 0, 0.24)';
-        ctx.shadowBlur = 8;
-        ctx.shadowOffsetX = 0;
-        ctx.shadowOffsetY = 0;
-      }
       ctx.fillStyle = `rgba(${isActive ? activeInkRgb : inkRgb}, ${baseAlpha.toFixed(3)})`;
       for (let r = 0; r < line.mainRows.length; r += 1) {
         const row = line.mainRows[r];
         ctx.fillText(row.text, row.x, screenY + row.y);
       }
-      ctx.restore();
     }
 
     const mainHeightPx = Math.max(metrics.mainLineHeight, line.mainRows.length * metrics.mainLineHeight);
@@ -774,12 +795,6 @@ export function renderLyricCanvas(params: CanvasRenderParams): void {
     }
   }
 
-  // Soft Apple Music top/bottom feathered fade right inside the single Canvas (zero CSS mask flicker!)
-  if (params.edgeMaskGradient) {
-    ctx.save();
-    ctx.globalCompositeOperation = 'destination-in';
-    ctx.fillStyle = params.edgeMaskGradient;
-    ctx.fillRect(0, 0, viewportWidth, viewportHeight);
-    ctx.restore();
-  }
+  // Vertical top/bottom edge feathering is computed purely per-line via computeEdgeFadeAlpha() above
+  // (0ms GPU cost, ZERO destination-in SaveLayer, ZERO CSS mask-image FBO -> locked 120Hz & immune to Android Skia blank-canvas bug).
 }

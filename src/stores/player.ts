@@ -2735,11 +2735,13 @@ export const usePlayerStore = defineStore('player', () => {
         settingsStore.transitionMode === 'fade' ||
         settingsStore.transitionMode === 'rhythm' ||
         settingsStore.transitionMode === 'natural';
+      const isExternalPluginTrack = Boolean(String(song.sourcePluginId || '').trim());
       const useCrossfade =
         Boolean(resumeOptions?.manualCrossfade) &&
         autoPlay &&
         isPlaying.value &&
         !isRecovery &&
+        !isExternalPluginTrack &&
         resumePosMs === 0 &&
         transitionAllowsCrossfade &&
         typeof echoPlayer.crossfadeToTrack === 'function';
@@ -3572,7 +3574,40 @@ export const usePlayerStore = defineStore('player', () => {
 
   async function applyUnblockCandidate(song: Song, candidate: UnblockCandidate, pin: boolean) {
     const ui = useUiStore();
-    const resolved = await pluginRuntime.resolveAudioCandidate(candidate, getEffectivePreferredQuality(), song.duration);
+    let resolved: { url: string; quality: AudioQuality; headers?: Record<string, string>; sourceTag?: string } | null =
+      null;
+    if (candidate.channel === 'kugou-alt' && (candidate.hash || candidate.externalId)) {
+      try {
+        const altSong: Song = {
+          ...song,
+          hash: candidate.hash || candidate.externalId || song.hash,
+          albumId: candidate.hash && candidate.externalId ? candidate.externalId : song.albumId,
+          duration: candidate.duration || song.duration,
+          resolvedUrl: undefined,
+          sourcePluginId: undefined,
+        };
+        const kgRes = await resolvePlayableStream(altSong, getEffectivePreferredQuality(), {
+          enableUnblock: false,
+          bypassCache: true,
+        });
+        if (kgRes?.url) {
+          resolved = {
+            url: kgRes.url,
+            quality: kgRes.quality,
+            headers: kgRes.headers,
+            sourceTag: '同曲异版',
+          };
+        }
+      } catch {
+        resolved = null;
+      }
+    } else {
+      resolved = await pluginRuntime.resolveAudioCandidate(
+        candidate,
+        getEffectivePreferredQuality(),
+        song.duration,
+      );
+    }
     if (!resolved?.url) {
       ui.showToast('该候选音源解析失败，请换一个试试');
       return false;

@@ -1777,25 +1777,116 @@ class MelunePluginRuntime {
     }
   }
 
-  async scanAudioCandidates(song: Song, quality: AudioQuality): Promise<UnblockCandidate[]> {
-    const resolvers = this.getActiveAudioResolvers();
-    if (!resolvers.length) return [];
-    const settled = await Promise.allSettled(resolvers.map((r) => r.searchCandidates(song, quality)));
-    const merged: UnblockCandidate[] = [];
-    for (const s of settled) {
-      if (s.status === 'fulfilled' && Array.isArray(s.value)) {
-        for (const cand of s.value) {
-          if (!cand) continue;
-          const demoted = isSuspiciousAccompanyOrCoverTitle(song.title, cand.title);
-          merged.push(
-            demoted
-              ? { ...cand, score: Math.max(0.05, Number(cand.score || 0.5) - 0.35) }
-              : cand,
-          );
-        }
-      }
+  async scanAudioCandidatesWithDiagnostics(
+    song: Song,
+    quality: AudioQuality,
+  ): Promise<{
+    candidates: UnblockCandidate[];
+    diagnostics: Array<{
+      pluginId: string;
+      pluginName: string;
+      count: number;
+      status: 'matched' | 'empty' | 'error';
+      hint?: string;
+    }>;
+  }> {
+    if (this.safeMode) {
+      return { candidates: [], diagnostics: [] };
     }
-    return merged.sort((a, b) => b.score - a.score).slice(0, 16);
+    const entries: Array<{ pluginId: string; pluginName: string; resolvers: MeluneAudioResolverProvider[] }> = [];
+    for (const [pluginId, entry] of this.loaded.entries()) {
+      if (entry.lastError || !entry.audioResolvers.length) continue;
+      entries.push({
+        pluginId,
+        pluginName: entry.installed.manifest.name || pluginId,
+        resolvers: entry.audioResolvers,
+      });
+    }
+    if (!entries.length) {
+      return { candidates: [], diagnostics: [] };
+    }
+
+    const withTimeout = <T>(p: Promise<T>, ms: number): Promise<T> =>
+      new Promise<T>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('扫描超时')), ms);
+        p.then(
+          (v) => {
+            clearTimeout(timer);
+            resolve(v);
+          },
+          (err) => {
+            clearTimeout(timer);
+            reject(err);
+          },
+        );
+      });
+
+    const settled = await Promise.all(
+      entries.map(async (item) => {
+        const found: UnblockCandidate[] = [];
+        let hadErr = '';
+        for (const r of item.resolvers) {
+          try {
+            const list = await withTimeout(Promise.resolve(r.searchCandidates(song, quality)), 8500);
+            if (Array.isArray(list)) {
+              for (const cand of list) {
+                if (!cand) continue;
+                const demoted = isSuspiciousAccompanyOrCoverTitle(song.title, cand.title);
+                found.push(
+                  demoted
+                    ? { ...cand, score: Math.max(0.05, Number(cand.score || 0.5) - 0.35) }
+                    : cand,
+                );
+              }
+            }
+          } catch (e: any) {
+            hadErr = String(e?.message || '扫描失败');
+          }
+        }
+        const status: 'matched' | 'empty' | 'error' =
+          found.length > 0 ? 'matched' : hadErr ? 'error' : 'empty';
+        const hint =
+          status === 'error'
+            ? hadErr
+            : status === 'empty' && item.pluginId === 'melune-lx-source-adapter'
+              ? '请先导入并启用自定义音源脚本，点击前往配置'
+              : status === 'empty'
+                ? '未匹配到该曲目，点击可检查插件配置或账号状态'
+                : undefined;
+        return {
+          found,
+          diag: {
+            pluginId: item.pluginId,
+            pluginName: item.pluginName,
+            count: found.length,
+            status,
+            hint,
+          },
+        };
+      }),
+    );
+
+    const merged: UnblockCandidate[] = [];
+    const diagnostics: Array<{
+      pluginId: string;
+      pluginName: string;
+      count: number;
+      status: 'matched' | 'empty' | 'error';
+      hint?: string;
+    }> = [];
+    for (const row of settled) {
+      merged.push(...row.found);
+      diagnostics.push(row.diag);
+    }
+    return {
+      candidates: merged.sort((a, b) => b.score - a.score).slice(0, 16),
+      diagnostics,
+    };
+  }
+
+  async scanAudioCandidates(song: Song, quality: AudioQuality): Promise<UnblockCandidate[]> {
+    const res = await this.scanAudioCandidatesWithDiagnostics(song, quality);
+    return res.candidates;
   }
 
   async resolveAudioCandidate(

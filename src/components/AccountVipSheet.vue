@@ -60,6 +60,8 @@ const visitedTabs = ref<Record<ProfileSectionTab, boolean>>({
 });
 const leavingTab = ref<ProfileSectionTab | null>(null);
 const enteringTab = ref<ProfileSectionTab | null>(null);
+const tabSlideDir = ref<'forward' | 'backward'>('forward');
+const TAB_ORDER: Record<ProfileSectionTab, number> = { profile: 0, plugins: 1, settings: 2 };
 let tabAnimTimer: ReturnType<typeof setTimeout> | null = null;
 
 function clearTabAnimTimer() {
@@ -75,7 +77,12 @@ onBeforeUnmount(() => {
 
 function getAccPaneClass(tab: ProfileSectionTab): string {
   if (activeTab.value === tab) {
-    return enteringTab.value === tab ? 'acc-pane is-active is-entering' : 'acc-pane is-active';
+    if (enteringTab.value === tab) {
+      return tabSlideDir.value === 'forward'
+        ? 'acc-pane is-active is-entering-forward'
+        : 'acc-pane is-active is-entering-backward';
+    }
+    return 'acc-pane is-active';
   }
   if (leavingTab.value === tab) {
     return 'acc-pane is-leaving';
@@ -93,6 +100,7 @@ function switchTab(next: ProfileSectionTab) {
   echoSystem.haptic('selection');
   clearTabAnimTimer();
   const prev = activeTab.value;
+  tabSlideDir.value = TAB_ORDER[next] >= TAB_ORDER[prev] ? 'forward' : 'backward';
   leavingTab.value = prev;
   enteringTab.value = next;
   visitedTabs.value[next] = true;
@@ -102,7 +110,7 @@ function switchTab(next: ProfileSectionTab) {
     leavingTab.value = null;
     enteringTab.value = null;
     tabAnimTimer = null;
-  }, 185);
+  }, 205);
   if (next === 'plugins' && plugins.hubScrollTop > 0) {
     void nextTick(() => {
       if (pluginsScrollRef.value) {
@@ -550,17 +558,28 @@ const compactMetaLine = computed(() => {
   z-index: 4;
 }
 
-.acc-pane.is-entering {
-  animation: accPaneReveal 165ms cubic-bezier(0.22, 1, 0.36, 1) both;
+.acc-pane.is-entering-forward {
+  animation: accPaneSlideInRight 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-@keyframes accPaneReveal {
+.acc-pane.is-entering-backward {
+  animation: accPaneSlideInLeft 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes accPaneSlideInRight {
   from {
-    opacity: 0;
-    transform: translate3d(0, 6px, 0);
+    transform: translate3d(26px, 0, 0);
   }
   to {
-    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes accPaneSlideInLeft {
+  from {
+    transform: translate3d(-26px, 0, 0);
+  }
+  to {
     transform: translate3d(0, 0, 0);
   }
 }

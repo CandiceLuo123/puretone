@@ -52,7 +52,7 @@ describe('MELUNE v2.7.4-beta.4 — 4-Tier Optical Liquid Glass, Ergonomic Playli
       expect(off['--lg-blur']).toBe('0px');
       expect(frosted['--lg-blur']).toBe('32px');
       expect(liquid['--lg-blur']).toBe('26px');
-      expect(crystal['--lg-blur']).toBe('16px');
+      expect(crystal['--lg-blur']).toBe('18px');
 
       expect(off['--lg-sat']).toBe('100%');
       expect(parseInt(frosted['--lg-sat'], 10)).toBeGreaterThanOrEqual(155);
@@ -133,7 +133,7 @@ describe('MELUNE v2.7.4-beta.4 — 4-Tier Optical Liquid Glass, Ergonomic Playli
     expect(css).toContain('.am-fold-enter-active');
     expect(css).toContain('var(--spring-pop)');
 
-    // AppShell TabBar indicator spring + active icon pop (pure GPU translate3d in v2.9.0-beta.3)
+    // AppShell TabBar indicator spring + active icon pop (pure GPU translate3d in v2.9.0-beta.4)
     const appShell = read('src/layouts/AppShell.vue');
     expect(appShell).toContain('useLiquidGlassDragSlider');
     expect(appShell).toContain('@keyframes am-tab-pop');
@@ -168,10 +168,10 @@ describe('MELUNE v2.7.4-beta.4 — 4-Tier Optical Liquid Glass, Ergonomic Playli
   it('aligns v2.7.4-beta.5 metadata & App Store structured CHANGELOG cleanly', () => {
     const pkg = JSON.parse(read('package.json'));
     const gradle = read('android/app/build.gradle');
-    expect(pkg.version).toBe('2.9.0-beta.3');
-    expect(FALLBACK_APP_VERSION).toBe('2.9.0-beta.3');
-    expect(gradle).toContain('versionCode 104');
-    expect(gradle).toContain('versionName "2.9.0-beta.3"');
+    expect(pkg.version).toBe('2.9.0-beta.4');
+    expect(FALLBACK_APP_VERSION).toBe('2.9.0-beta.4');
+    expect(gradle).toContain('versionCode 105');
+    expect(gradle).toContain('versionName "2.9.0-beta.4"');
 
     const changelog = read('CHANGELOG.md');
     for (const ver of ['2.7.4-beta.4', '2.7.4-beta.5']) {

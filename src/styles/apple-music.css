@@ -777,14 +777,15 @@ html[data-liquid-glass="off"] .lg-sheet-panel {
   transform: translate3d(0, -4px, 0);
 }
 
-/* Persistent Multi-Pane Apple iOS Tab Micro-Lift Stage for Bottom Sheets & Desktop Popovers
-   Matches AppShell `.ios-tab` & official Plugin panels 1:1 — gentle vertical micro-lift fade,
-   ZERO heavy horizontal curtain/shadow, ZERO DOM unmount, ZERO blank gap, independent scroll per tab! */
+/* Persistent Multi-Pane Apple iOS 26 Solid-Opaque Directional Slide Stage (v2.9.0-beta.4):
+   100% opaque var(--lg-sheet-bg) incoming pane slides cleanly over outgoing pane —
+   ZERO transparent text-on-text overlap, ZERO backdrop flash, independent scroll per tab! */
 .pt-pane-stage {
   position: relative;
   flex: 1 1 0%;
   min-height: 0;
   overflow: hidden;
+  background-color: var(--pt-pane-bg, var(--lg-sheet-bg));
 }
 
 .pt-pane {
@@ -793,24 +794,15 @@ html[data-liquid-glass="off"] .lg-sheet-panel {
   right: 0;
   bottom: 0;
   left: 0;
-  background-color: var(--lg-sheet-bg);
+  background-color: var(--pt-pane-bg, var(--lg-sheet-bg));
   opacity: 0;
   transform: none;
   pointer-events: none;
   visibility: hidden;
-  transition:
-    opacity 120ms ease,
-    visibility 0s linear 120ms;
 }
 
-.pt-pane.is-before {
-  transform: none;
-  opacity: 0;
-  z-index: 2;
-}
-
+.pt-pane.is-before,
 .pt-pane.is-after {
-  transform: none;
   opacity: 0;
   z-index: 2;
 }
@@ -819,43 +811,65 @@ html[data-liquid-glass="off"] .lg-sheet-panel {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
+  animation: none !important;
   transition: none !important;
 }
 
-/* Keep outgoing pane fully opaque underneath incoming pane so combined alpha stays 1.00 — ZERO backdrop flash! */
+/* Outgoing pane hides immediately (ZERO dual-pane GPU compositing overlap, ZERO Skia demotion flash!) */
 .pt-pane.is-leaving {
-  opacity: 1;
-  transform: none;
-  visibility: visible;
+  opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  z-index: 2;
-  transition: visibility 0s linear 120ms;
+  z-index: 1;
+  animation: none !important;
+  transition: none !important;
 }
 
+/* Active incoming pane glides cleanly 14px in 150ms matching Settings 5-tab zero-flicker motion */
 .pt-pane.is-active {
   opacity: 1;
+  transform: none;
   pointer-events: auto;
   visibility: visible;
-  transform: none;
   z-index: 4;
-  transition:
-    opacity 120ms ease,
-    visibility 0s linear 0s;
+  background-color: var(--pt-pane-bg, var(--lg-sheet-bg));
 }
 
-.pt-pane.is-ios-push-front,
-.pt-pane.is-ios-pop-front {
-  z-index: 4;
-  background-color: transparent;
-  box-shadow: none;
+.pt-pane.is-ios-push-front {
+  animation: ptPaneInRight 150ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .pt-pane.is-ios-pop-back {
-  z-index: 4;
+  animation: ptPaneInLeft 150ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Zero-Gap Simultaneous Cross-Slide Wrapper for Flowing Page Tabs (Search, Artist Detail) */
+.pt-pane.is-ios-pop-front {
+  opacity: 0;
+  visibility: hidden;
+  z-index: 1;
+}
+
+@keyframes ptPaneInRight {
+  from {
+    transform: translate3d(14px, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes ptPaneInLeft {
+  from {
+    transform: translate3d(-14px, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* Zero-Overlap Directional Wrapper for Flowing Sub-Tabs (Spatial Audio, Connect, Search, Artist Detail) */
 .pt-tab-overlap {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   overflow-x: hidden;
@@ -865,35 +879,39 @@ html[data-liquid-glass="off"] .lg-sheet-panel {
   min-width: 0;
 }
 
-/* Directional Segmented Tab Transitions (Simultaneous cross-slide — zero blank gap, zero transient will-change flash) */
+/* Directional Segmented Tab Transitions (Sequential exit-then-enter — zero transparent text overlap!) */
 .am-slide-left-enter-active,
 .am-slide-right-enter-active {
+  position: relative;
+  z-index: 3;
   transition:
-    transform 260ms var(--spring-ease),
-    opacity 260ms ease;
+    opacity 150ms cubic-bezier(0.22, 1, 0.36, 1) 55ms,
+    transform 170ms cubic-bezier(0.22, 1, 0.36, 1) 55ms;
 }
 .am-slide-left-leave-active,
 .am-slide-right-leave-active {
+  position: relative;
+  z-index: 1;
   pointer-events: none;
   transition:
-    transform 200ms ease,
-    opacity 200ms ease;
+    opacity 75ms ease-out,
+    transform 75ms ease-out;
 }
 .am-slide-left-enter-from {
   opacity: 0;
-  transform: translate3d(22px, 0, 0);
+  transform: translate3d(16px, 0, 0);
 }
 .am-slide-left-leave-to {
   opacity: 0;
-  transform: translate3d(-16px, 0, 0);
+  transform: translate3d(-10px, 0, 0);
 }
 .am-slide-right-enter-from {
   opacity: 0;
-  transform: translate3d(-22px, 0, 0);
+  transform: translate3d(-16px, 0, 0);
 }
 .am-slide-right-leave-to {
   opacity: 0;
-  transform: translate3d(16px, 0, 0);
+  transform: translate3d(10px, 0, 0);
 }
 
 /* Smooth Expandable Inline Strip (Search Bar, Lyric Offset Bar) */
@@ -1073,34 +1091,31 @@ html[data-liquid-glass="off"] .lg-sheet-panel {
   border: 0.5px solid var(--hairline);
 }
 
-/* Zero-Flicker Apple Micro-Lift Sub-Tab Transitions (Spatial sub-categories & flowing panels)
-   Outgoing panel stays solid opaque underneath (z-index: 1) while incoming panel fades smoothly on top (z-index: 3) — ZERO alpha dip! */
+/* Zero-Overlap Zero-Blink Sub-Tab Transitions (Spatial sub-categories, PC Connect & flowing panels):
+   Outgoing panel hides immediately on Frame 0 while incoming panel glides cleanly 14px in 150ms! */
 .pt-sub-push-enter-active,
 .pt-sub-pop-enter-active {
   z-index: 3;
-  background-color: var(--lg-sheet-bg);
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
-  transition:
-    transform 200ms var(--spring-ease),
-    opacity 170ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .pt-sub-push-leave-active,
 .pt-sub-pop-leave-active {
   z-index: 1;
-  opacity: 1 !important;
   pointer-events: none;
-  transition: opacity 200ms linear;
-}
-.pt-sub-push-enter-from,
-.pt-sub-pop-enter-from {
   opacity: 0;
-  transform: translate3d(0, 6px, 0);
+  transition: opacity 1ms linear;
+}
+.pt-sub-push-enter-from {
+  transform: translate3d(14px, 0, 0);
+}
+.pt-sub-pop-enter-from {
+  transform: translate3d(-14px, 0, 0);
 }
 .pt-sub-push-leave-to,
 .pt-sub-pop-leave-to {
-  opacity: 1;
-  transform: none;
+  opacity: 0;
 }
 
 /* Smooth crossfade for dynamic Personal FM poster covers */

@@ -193,7 +193,8 @@ describe('v2.5.3 Hardware 2D Canvas Zero-Flicker Lyrics Engine', () => {
       edgeMaskGradient: {} as CanvasGradient,
     });
     expect(karaokeRun.calls).toContain('clip');
-    expect(karaokeRun.calls).toContain('fillRect'); // destination-in edge mask
+    // v2.9.0-beta.4 moves vertical edge fade to zero-cost GPU CSS mask-image (no per-frame destination-in fillRect)
+    expect(karaokeRun.calls).toContain('fillText');
 
     const lineRun = makeMockCtx();
     renderLyricCanvas({

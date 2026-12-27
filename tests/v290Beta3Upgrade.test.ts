@@ -21,7 +21,7 @@ import {
   formatDevicePlatformLabel,
 } from '@/services/sync/meluneConnectService';
 
-describe('MELUNE v2.9.0-beta.3 Core Upgrades & Regressions', () => {
+describe('MELUNE v2.9.0-beta.4 Core Upgrades & Regressions', () => {
   it('aligns duet lyrics uniformly on the left without right-edge drift and disables per-line blur', () => {
     expect(detectDuetVoiceSide('女：缠绵凌乱微弱的风声早已倦')).toBe('left');
     expect(detectDuetVoiceSide('男：如何留住这就快将消失一段缘')).toBe('left');
@@ -85,35 +85,35 @@ describe('MELUNE v2.9.0-beta.3 Core Upgrades & Regressions', () => {
   });
 
   it('keeps TV & Mobile dual-APK OTA matching strictly isolated (#109)', () => {
-    expect(FALLBACK_APP_VERSION).toBe('2.9.0-beta.3');
+    expect(FALLBACK_APP_VERSION).toBe('2.9.0-beta.4');
     expect(BUILTIN_CHINA_MIRRORS[0].prefix).toBe('https://gh-proxy.org/');
     expect(BUILTIN_CHINA_MIRRORS.some((m) => m.prefix.includes('gh-proxy.org'))).toBe(true);
 
     const assets = [
       {
-        name: 'MELUNE-v2.9.0-beta.3.apk',
-        browser_download_url: 'https://github.com/HaydenXue/puretone/releases/download/v2.9.0-beta.3/MELUNE-v2.9.0-beta.3.apk',
+        name: 'MELUNE-v2.9.0-beta.4.apk',
+        browser_download_url: 'https://github.com/HaydenXue/puretone/releases/download/v2.9.0-beta.4/MELUNE-v2.9.0-beta.4.apk',
         size: 38_000_000,
       },
       {
-        name: 'MELUNE-v2.9.0-beta.3-TV.apk',
-        browser_download_url: 'https://github.com/HaydenXue/puretone/releases/download/v2.9.0-beta.3/MELUNE-v2.9.0-beta.3-TV.apk',
+        name: 'MELUNE-v2.9.0-beta.4-TV.apk',
+        browser_download_url: 'https://github.com/HaydenXue/puretone/releases/download/v2.9.0-beta.4/MELUNE-v2.9.0-beta.4-TV.apk',
         size: 39_000_000,
       },
     ];
-    expect(pickReleaseApkAsset(assets, { tvEdition: false })?.fileName).toBe('MELUNE-v2.9.0-beta.3.apk');
-    expect(pickReleaseApkAsset(assets, { tvEdition: true })?.fileName).toBe('MELUNE-v2.9.0-beta.3-TV.apk');
+    expect(pickReleaseApkAsset(assets, { tvEdition: false })?.fileName).toBe('MELUNE-v2.9.0-beta.4.apk');
+    expect(pickReleaseApkAsset(assets, { tvEdition: true })?.fileName).toBe('MELUNE-v2.9.0-beta.4-TV.apk');
 
     const manifestJson = JSON.stringify({
-      version: '2.9.0-beta.3',
+      version: '2.9.0-beta.4',
       platform: 'android',
-      apkFileName: 'MELUNE-v2.9.0-beta.3.apk',
-      githubDownloadUrl: 'https://github.com/HaydenXue/puretone/releases/download/v2.9.0-beta.3/MELUNE-v2.9.0-beta.3.apk',
-      tvApkFileName: 'MELUNE-v2.9.0-beta.3-TV.apk',
-      tvGithubDownloadUrl: 'https://github.com/HaydenXue/puretone/releases/download/v2.9.0-beta.3/MELUNE-v2.9.0-beta.3-TV.apk',
+      apkFileName: 'MELUNE-v2.9.0-beta.4.apk',
+      githubDownloadUrl: 'https://github.com/HaydenXue/puretone/releases/download/v2.9.0-beta.4/MELUNE-v2.9.0-beta.4.apk',
+      tvApkFileName: 'MELUNE-v2.9.0-beta.4-TV.apk',
+      tvGithubDownloadUrl: 'https://github.com/HaydenXue/puretone/releases/download/v2.9.0-beta.4/MELUNE-v2.9.0-beta.4-TV.apk',
     });
-    expect(parseLatestManifestJson(manifestJson, 'android', { tvEdition: false })?.apkFileName).toBe('MELUNE-v2.9.0-beta.3.apk');
-    expect(parseLatestManifestJson(manifestJson, 'android', { tvEdition: true })?.apkFileName).toBe('MELUNE-v2.9.0-beta.3-TV.apk');
+    expect(parseLatestManifestJson(manifestJson, 'android', { tvEdition: false })?.apkFileName).toBe('MELUNE-v2.9.0-beta.4.apk');
+    expect(parseLatestManifestJson(manifestJson, 'android', { tvEdition: true })?.apkFileName).toBe('MELUNE-v2.9.0-beta.4-TV.apk');
   });
 
   it('returns fallback URL safely from resolveFastestBrowserDownloadUrl when empty', async () => {

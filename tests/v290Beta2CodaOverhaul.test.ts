@@ -175,7 +175,7 @@ describe('MELUNE v2.9.0-beta.2 — Coda Gallery, Gravity Scroll, Cross-Source Re
     expect(right1.scale).toBeCloseTo(0.9, 1);
     expect(right2.tx).toBeGreaterThan(right1.tx);
 
-    // v2.9.0-beta.3 removes per-frame Canvas ctx.filter blur for 120fps zero-stutter lyrics
+    // v2.9.0-beta.4 removes per-frame Canvas ctx.filter blur for 120fps zero-stutter lyrics
     expect(computeLineDepthBlurPx(4, 4, false, false)).toBe(0);
     expect(computeLineDepthBlurPx(5, 4, false, false)).toBe(0);
     expect(computeLineDepthBlurPx(6, 4, false, false)).toBe(0);
@@ -236,7 +236,7 @@ describe('MELUNE v2.9.0-beta.2 — Coda Gallery, Gravity Scroll, Cross-Source Re
       }
     }
 
-    expect(FALLBACK_APP_VERSION).toBe('2.9.0-beta.3');
+    expect(FALLBACK_APP_VERSION).toBe('2.9.0-beta.4');
     const pkg = JSON.parse(readText('package.json'));
     const tauri = JSON.parse(readText('src-tauri/tauri.conf.json'));
     const cargo = readText('src-tauri/Cargo.toml');
@@ -244,14 +244,14 @@ describe('MELUNE v2.9.0-beta.2 — Coda Gallery, Gravity Scroll, Cross-Source Re
     const pbx = readText('ios/App/App.xcodeproj/project.pbxproj');
     const echoSys = readText('src/native/echoSystem.ts');
 
-    expect(pkg.version).toBe('2.9.0-beta.3');
-    expect(tauri.version).toBe('2.9.0-beta.3');
-    expect(cargo).toContain('version = "2.9.0-beta.3"');
-    expect(gradle).toContain('versionCode 104');
-    expect(gradle).toContain('versionName "2.9.0-beta.3"');
-    expect(pbx).toContain('CURRENT_PROJECT_VERSION = 104;');
-    expect(pbx).toContain('MARKETING_VERSION = 2.9.0-beta.3;');
-    expect(echoSys).toContain("versionName: '2.9.0-beta.3'");
+    expect(pkg.version).toBe('2.9.0-beta.4');
+    expect(tauri.version).toBe('2.9.0-beta.4');
+    expect(cargo).toContain('version = "2.9.0-beta.4"');
+    expect(gradle).toContain('versionCode 105');
+    expect(gradle).toContain('versionName "2.9.0-beta.4"');
+    expect(pbx).toContain('CURRENT_PROJECT_VERSION = 105;');
+    expect(pbx).toContain('MARKETING_VERSION = 2.9.0-beta.4;');
+    expect(echoSys).toContain("versionName: '2.9.0-beta.4'");
     expect(readText('CHANGELOG.md')).toContain('## v2.9.0-beta.2');
     expect(readText('CHANGELOG-DESKTOP.md')).toContain('## desktop-v2.9.0-beta.2');
   });

@@ -7,6 +7,7 @@ import iconDevices from '@iconify/icons-tabler/devices';
 import iconPlayerPlayFilled from '@iconify/icons-tabler/player-play-filled';
 import { echoSystem, type IncomingPluginBundlePayload } from '@/native/echoSystem';
 import {
+  detectSyncNativeEdition,
   isDesktopUiMode,
   resolveActiveShellMode,
   shouldShowFormFactorEscapePill,
@@ -106,7 +107,7 @@ const detectedFormFactor = computed({
     ui.detectedFormFactor = v;
   },
 });
-const nativeEdition = ref<'mobile' | 'tv' | 'car'>('mobile');
+const nativeEdition = ref<'mobile' | 'tv' | 'car'>(detectSyncNativeEdition());
 const activeShellMode = computed(() =>
   resolveActiveShellMode({
     override: settings.uiFormFactorMode,
@@ -877,6 +878,11 @@ onMounted(async () => {
   const launchFlags = await echoSystem.getLaunchFlags();
   if (launchFlags.edition === 'tv' || launchFlags.edition === 'car' || launchFlags.edition === 'mobile') {
     nativeEdition.value = launchFlags.edition;
+    try {
+      localStorage.setItem('melune_native_edition_v1', launchFlags.edition);
+    } catch {
+      // ignore storage errors
+    }
   }
   if (
     launchFlags.detectedFormFactor === 'tv' ||

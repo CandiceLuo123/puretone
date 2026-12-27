@@ -2209,6 +2209,23 @@ class EchoPlaybackService : MediaLibraryService() {
             val active = isCurrentlyActive()
             val foregroundUiVisible = isAppInForeground && isScreenOn
             if (isPlayerReady() && exoPlayer.isPlaying) {
+                // Hard dual-deck mutual-exclusion invariant (v2.9.0-beta.4):
+                // When no active crossfade is running, the standby deck must NEVER remain playing
+                // (prevents Honor MagicOS 11 / slow external-plugin overlapping dual-track audio!).
+                if (fadeRunnable == null && fadingOutDeckIndex < 0) {
+                    val standby = standbyDeck.player
+                    if (standby.isPlaying || standby.playWhenReady) {
+                        try {
+                            standby.volume = 0f
+                            standby.pause()
+                            standby.stop()
+                            standby.clearMediaItems()
+                        } catch (_: Exception) {
+                        }
+                        standbyDeck.currentEntry = null
+                        standbyPreparedMediaId = ""
+                    }
+                }
                 if (checkNativeSleepTimerDue()) {
                     return
                 }
@@ -3825,6 +3842,11 @@ class EchoPlaybackService : MediaLibraryService() {
     private fun cancelFade() {
         fadeRunnable?.let { mainHandler.removeCallbacks(it) }
         fadeRunnable = null
+        // Always stop & silence any orphaned fading-out deck whenever a fade is interrupted
+        // (eliminates dual-track overlap when pause/seek/track-switch preempts crossfade!).
+        if (fadingOutDeckIndex >= 0) {
+            cleanupFadingOutDeck()
+        }
     }
 
     private fun cancelRetry() {
@@ -7210,6 +7232,53 @@ class EchoPlaybackService : MediaLibraryService() {
 
         fun setAppInForeground(inForeground: Boolean) {
             activeService?.onAppForegroundChanged(inForeground)
+        }
+
+        /**
+         * Explicit user-confirmed app exit (e.g. TV Back -> "退出弥音", Issue #104):
+         * Immediately stops playback on both decks, clears notifications/locks, and tears down
+         * the foreground playback service so audio never lingers in background after explicit exit.
+         * (Pressing Home still keeps background playback running normally!)
+         */
+        fun shutdownForAppExit(context: Context) {
+            val svc = activeService
+            if (svc != null) {
+                svc.mainHandler.post {
+                    try {
+                        svc.cancelFade()
+                        svc.cancelRetry()
+                        svc.cancelRecoveryFallback()
+                        svc.cancelEofAutonomousFallback()
+                        svc.cleanupFadingOutDeck()
+                        if (svc.isPlayerReady()) {
+                            for (deck in svc.decks) {
+                                try {
+                                    deck.player.volume = 0f
+                                    deck.player.playWhenReady = false
+                                    deck.player.pause()
+                                    deck.player.stop()
+                                    deck.player.clearMediaItems()
+                                } catch (_: Exception) {
+                                }
+                            }
+                        }
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                            svc.stopForeground(STOP_FOREGROUND_REMOVE)
+                        } else {
+                            @Suppress("DEPRECATION")
+                            svc.stopForeground(true)
+                        }
+                        svc.stopSelf()
+                    } catch (_: Exception) {
+                    }
+                }
+            }
+            try {
+                context.applicationContext.stopService(
+                    Intent(context.applicationContext, EchoPlaybackService::class.java),
+                )
+            } catch (_: Exception) {
+            }
         }
         const val MAX_PRECACHE_TRACK_BYTES = 32L * 1024L * 1024L
         const val LIBRARY_ROOT_ID = "melune_root"

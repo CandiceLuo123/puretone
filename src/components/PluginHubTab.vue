@@ -52,6 +52,30 @@ const activeSubTab = computed<HubSubTab>({
     plugins.hubSubTab = v;
   },
 });
+const visitedSubTabs = ref<Record<HubSubTab, boolean>>({
+  installed: activeSubTab.value === 'installed',
+  store: activeSubTab.value === 'store',
+});
+const subTabSlideDir = ref<'forward' | 'backward'>('forward');
+const subTabAnimKey = ref(0);
+let deferredStoreSyncTimer: ReturnType<typeof setTimeout> | null = null;
+
+watch(
+  activeSubTab,
+  (next, prev) => {
+    visitedSubTabs.value[next] = true;
+    if (prev && prev !== next) {
+      subTabSlideDir.value = next === 'store' ? 'forward' : 'backward';
+      subTabAnimKey.value += 1;
+    }
+  },
+  { immediate: true },
+);
+
+const activeSubTabSlideClass = computed(() => {
+  if (subTabAnimKey.value === 0) return '';
+  return subTabSlideDir.value === 'forward' ? 'ph-pane-slide-right' : 'ph-pane-slide-left';
+});
 const selectedCategory = ref<'all' | MelunePluginCategory>('all');
 const selectedRegistryUrl = ref<string>('all');
 const showMenuPanel = ref(false);
@@ -368,12 +392,18 @@ onMounted(() => {
 function switchSubTab(next: HubSubTab) {
   if (activeSubTab.value === next) return;
   echoSystem.haptic('selection');
+  visitedSubTabs.value[next] = true;
   activeSubTab.value = next;
   if (next === 'store') {
     batchMode.value = false;
     selectedBatchIds.value = [];
     batchConfirmUninstall.value = false;
-    void plugins.syncRegistriesIfStale();
+    if (deferredStoreSyncTimer) clearTimeout(deferredStoreSyncTimer);
+    // Defer stale background check until after the 150ms tab glide finishes so DOM never jitters mid-transition
+    deferredStoreSyncTimer = setTimeout(() => {
+      deferredStoreSyncTimer = null;
+      void plugins.syncRegistriesIfStale();
+    }, 360);
   }
 }
 
@@ -859,8 +889,16 @@ function fallbackSubtitle(id: string, enabled: boolean): string {
       </Transition>
     </Teleport>
 
+    <!-- Persistent Lazy-Mounted Sub-Tabs (ZERO DOM destroy/remount flash when switching 已安装 ↔ 扩展商店!) -->
+    <div class="ph-panes-host">
     <!-- ==================== TAB A: 已安装 ==================== -->
-    <template v-if="activeSubTab === 'installed'">
+    <div
+      v-if="visitedSubTabs.installed"
+      v-show="activeSubTab === 'installed'"
+      class="space-y-4"
+      :class="activeSubTab === 'installed' ? activeSubTabSlideClass : ''"
+      data-plugin-hub-pane="installed"
+    >
       <!-- Independent OTA Batch Update Banner -->
       <div
         v-if="plugins.availableUpdatesCount > 0"
@@ -1117,10 +1155,16 @@ function fallbackSubtitle(id: string, enabled: boolean): string {
           {{ t('plugins.browseStore') }}
         </button>
       </div>
-    </template>
+    </div>
 
     <!-- ==================== TAB B: 扩展商店（精选推荐 + 极简列表） ==================== -->
-    <template v-else>
+    <div
+      v-if="visitedSubTabs.store"
+      v-show="activeSubTab === 'store'"
+      class="space-y-4"
+      :class="activeSubTab === 'store' ? activeSubTabSlideClass : ''"
+      data-plugin-hub-pane="store"
+    >
       <!-- App Store "精选推荐" Editorial Spotlight Carousel -->
       <section v-if="featuredCatalog.length" class="space-y-2" data-plugin-spotlight>
         <div class="flex items-center gap-1.5 px-2">
@@ -1398,6 +1442,39 @@ function fallbackSubtitle(id: string, enabled: boolean): string {
           {{ t('plugins.restoreDefaultSource') }}
         </button>
       </div>
-    </template>
+    </div>
+    </div>
   </div>
 </template>
+
+<style scoped>
+.ph-panes-host {
+  overflow-x: hidden;
+}
+
+@keyframes phPaneSlideRight {
+  from {
+    transform: translate3d(14px, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes phPaneSlideLeft {
+  from {
+    transform: translate3d(-14px, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.ph-pane-slide-right {
+  animation: phPaneSlideRight 150ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ph-pane-slide-left {
+  animation: phPaneSlideLeft 150ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+</style>

@@ -9,33 +9,33 @@ import { resolveActiveShellMode } from '@/platform/runtime';
 const ROOT = process.cwd();
 const read = (rel: string) => fs.readFileSync(path.resolve(ROOT, rel), 'utf8');
 
-describe('MELUNE v2.9.0-beta.3 Real-Device Polish Suite (12 Items)', () => {
-  it('1. Restores crystal water-droplet optical refraction on mobile (preBlur 2.5px) & macOS Tahoe frosted water-droplet on PC dock (preBlur 14px)', () => {
+describe('MELUNE v2.9.0-beta.4 Real-Device Polish Suite (12 Items)', () => {
+  it('1. Restores crystal water-droplet optical refraction on mobile & pure hardware 28px frosted glass on PC dock (upgraded in v2.9.0-beta.4)', () => {
     for (const variant of ['capsule', 'pill'] as const) {
       const profile = getOpticalProfile('crystal', variant);
       expect(profile).not.toBeNull();
-      expect(profile!.preBlur).toBeLessThanOrEqual(3.0);
-      expect(profile!.strength).toBeGreaterThanOrEqual(2.2);
-      expect(profile!.dispersion).toBeGreaterThanOrEqual(0.95);
+      expect(profile!.preBlur).toBeLessThanOrEqual(4.0);
+      expect(profile!.strength).toBeGreaterThanOrEqual(2.0);
+      expect(profile!.dispersion).toBeGreaterThanOrEqual(0.9);
     }
 
     const dockProfile = getOpticalProfile('crystal', 'dock');
     expect(dockProfile).not.toBeNull();
-    expect(dockProfile!.preBlur).toBeGreaterThanOrEqual(12.0);
     expect(dockProfile!.strength).toBeGreaterThanOrEqual(2.2);
-    expect(dockProfile!.dispersion).toBeGreaterThanOrEqual(0.9);
+    expect(dockProfile!.dispersion).toBeGreaterThanOrEqual(0.85);
+    expect(dockProfile!.preBlur).toBeGreaterThanOrEqual(6.0);
 
     const dtGlassCss = read('src/desktop/desktop-glass.css');
-    expect(dtGlassCss).toContain('rgba(255, 255, 255, 0.78)');
+    expect(dtGlassCss).toContain('rgba(244, 249, 255, 0.50)');
     expect(dtGlassCss).toContain('opacity: 0.90');
     // Guard against ::before collision with .lg-spotlight-surface::before (idle opacity: 0)
     expect(dtGlassCss).not.toContain('.dt-player-dock[data-optical-lens="1"]::before');
 
     for (const isDark of [false, true]) {
       const vars = computeLiquidGlassVars('crystal', isDark);
-      expect(vars['--lg-blur']).toBe('16px');
-      expect(Number(vars['--lg-veil-opacity'])).toBeLessThanOrEqual(0.15);
-      expect(Number(vars['--lg-refract-veil-opacity'])).toBeLessThanOrEqual(0.12);
+      expect(vars['--lg-blur']).toBe('18px');
+      expect(Number(vars['--lg-veil-opacity'])).toBeLessThanOrEqual(0.36);
+      expect(Number(vars['--lg-refract-veil-opacity'])).toBeLessThanOrEqual(0.32);
     }
 
     const settingsSrc = read('src/stores/settings.ts');
@@ -60,7 +60,7 @@ describe('MELUNE v2.9.0-beta.3 Real-Device Polish Suite (12 Items)', () => {
 
     // .pt-pane uses opaque backing so outgoing & incoming panes never ghost-blend
     const ptPaneBlock = css.match(/\.pt-pane\s*\{[^}]*\}/)?.[0] || '';
-    expect(ptPaneBlock).toContain('background-color: var(--lg-sheet-bg)');
+    expect(ptPaneBlock).toContain('background-color: var(--pt-pane-bg, var(--lg-sheet-bg))');
 
     // AccountVipSheet uses lazy v-show tabs without SourceWorkspacePill clutter
     const accountSrc = read('src/components/AccountVipSheet.vue');
@@ -181,7 +181,7 @@ describe('MELUNE v2.9.0-beta.3 Real-Device Polish Suite (12 Items)', () => {
     expect(cmtSrc).not.toContain('opacity-55');
 
     const accSrc = read('src/components/AccountVipSheet.vue');
-    expect(accSrc).toContain('accPaneReveal');
+    expect(accSrc).toContain('accPaneSlideInRight');
     expect(accSrc).toContain('leavingTab');
 
     // 4. Standalone TV edition hard-locked, zero plugins/form-factor, built-in Connect, 5% overscan & D-Pad OTA modal

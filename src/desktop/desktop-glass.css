@@ -32,6 +32,7 @@
   --dt-glass-card-bg: rgba(255, 255, 255, 0.70);
   --dt-glass-card-hover: rgba(255, 255, 255, 0.92);
   --dt-glass-popover-bg: rgba(255, 255, 255, 0.88);
+  --dt-popover-solid: #ffffff;
   --dt-glass-pill-bg: rgba(15, 23, 42, 0.052);
   --dt-glass-border: rgba(15, 23, 42, 0.072);
   --dt-glass-hairline: rgba(15, 23, 42, 0.065);
@@ -70,6 +71,7 @@
   --dt-glass-card-bg: rgba(255, 255, 255, 0.052);
   --dt-glass-card-hover: rgba(255, 255, 255, 0.095);
   --dt-glass-popover-bg: rgba(22, 24, 34, 0.88);
+  --dt-popover-solid: #181a24;
   --dt-glass-pill-bg: rgba(255, 255, 255, 0.082);
   --dt-glass-border: rgba(255, 255, 255, 0.105);
   --dt-glass-hairline: rgba(255, 255, 255, 0.085);
@@ -390,29 +392,31 @@ html.dark[data-liquid-glass="crystal"] {
   overflow: visible;
 }
 
-/* 0kzh/glisse True Optical Snell Refraction + macOS Tahoe Frosted Water-Droplet on Desktop Dock.
- * Applied directly on the capsule (never ::before, which belongs to .lg-spotlight-surface hover gleam
- * with idle opacity: 0!) so preBlur(14px) + Snell bevel refraction + milky crystal translucency always paint. */
+/* macOS 26 Tahoe True Water-Droplet Optical Crystal Dock (`0kzh/glisse` SVG-Internal Bokeh + Snell Refraction).
+ * <feGaussianBlur stdDeviation="7"> executes INSIDE the SVG <filter> BEFORE <feDisplacementMap>, giving
+ * genuine curved water-droplet edge refraction + RGB prism catchlight with buttery blurred backdrop & zero sharp text bleed! */
 .dt-player-dock[data-optical-lens="1"] {
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.78) 0%,
-    rgba(246, 250, 255, 0.68) 52%,
-    rgba(255, 255, 255, 0.75) 100%
+    rgba(255, 255, 255, 0.62) 0%,
+    rgba(244, 249, 255, 0.50) 52%,
+    rgba(255, 255, 255, 0.58) 100%
   );
   border-color: transparent;
-  -webkit-backdrop-filter: var(--lg-refract-filter, blur(14px) url(#ml-glass-refract)) saturate(var(--lg-refract-sat, 215%)) brightness(var(--lg-bright, 1.04));
-  backdrop-filter: var(--lg-refract-filter, blur(14px) url(#ml-glass-refract)) saturate(var(--lg-refract-sat, 215%)) brightness(var(--lg-bright, 1.04));
+  -webkit-backdrop-filter: var(--lg-refract-filter, blur(22px)) saturate(205%) brightness(1.04);
+  backdrop-filter: var(--lg-refract-filter, blur(22px)) saturate(205%) brightness(1.04);
   box-shadow: var(--lg-refract-shadow, var(--dt-dock-shadow));
 }
 
 .dark .dt-player-dock[data-optical-lens="1"] {
   background: linear-gradient(
     180deg,
-    rgba(36, 40, 56, 0.76) 0%,
-    rgba(20, 23, 34, 0.68) 52%,
-    rgba(30, 35, 50, 0.74) 100%
+    rgba(36, 42, 62, 0.62) 0%,
+    rgba(18, 22, 34, 0.50) 52%,
+    rgba(28, 34, 50, 0.56) 100%
   );
+  -webkit-backdrop-filter: var(--lg-refract-filter, blur(22px)) saturate(200%) brightness(1.06);
+  backdrop-filter: var(--lg-refract-filter, blur(22px)) saturate(200%) brightness(1.06);
 }
 
 .dt-player-dock[data-optical-lens="1"]::after {

@@ -1021,11 +1021,18 @@ class EchoSystemPlugin : Plugin() {
 
     @PluginMethod
     fun exitApp(call: PluginCall) {
+        // Explicit user-confirmed exit (e.g. TV Back -> "退出弥音", Issue #104): stop playback service first
+        // so audio never continues in the background after the user explicitly chose to quit.
+        EchoPlaybackService.shutdownForAppExit(context)
         activity?.runOnUiThread {
             try {
-                activity.finishAffinity()
+                activity.finishAndRemoveTask()
             } catch (_: Exception) {
-                activity.finish()
+                try {
+                    activity.finishAffinity()
+                } catch (_: Exception) {
+                    activity.finish()
+                }
             }
         }
         call.resolve()

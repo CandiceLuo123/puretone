@@ -907,8 +907,12 @@ async fn echo_sys_save_text_file(
 }
 
 #[tauri::command]
-fn echo_sys_open_external(app: AppHandle, url: String) -> OpenedResult {
-    let opened = app.opener().open_url(url, None::<&str>).is_ok();
+async fn echo_sys_open_external(app: AppHandle, url: String) -> OpenedResult {
+    // Run Windows ShellExecuteW / macOS open off the main UI thread so launching the default browser
+    // NEVER freezes the WebView2 UI thread (fixes Windows "查看源码网站异常卡死"!).
+    let opened = tokio::task::spawn_blocking(move || app.opener().open_url(url, None::<&str>).is_ok())
+        .await
+        .unwrap_or(false);
     OpenedResult { opened }
 }
 
@@ -998,8 +1002,7 @@ fn normalize_local_fs_path(raw: &str) -> String {
     trimmed.to_string()
 }
 
-#[tauri::command]
-fn echo_sys_open_folder(path: Option<String>) -> OpenedResult {
+fn open_folder_blocking(path: Option<String>) -> OpenedResult {
     let clean = normalize_local_fs_path(&path.unwrap_or_default());
     let target = if clean.is_empty() {
         let dir = dirs::audio_dir()
@@ -1056,20 +1059,37 @@ fn echo_sys_open_folder(path: Option<String>) -> OpenedResult {
 }
 
 #[tauri::command]
-fn echo_sys_reveal_in_folder(path: String) -> OpenedResult {
+async fn echo_sys_open_folder(path: Option<String>) -> OpenedResult {
+    tokio::task::spawn_blocking(move || open_folder_blocking(path))
+        .await
+        .unwrap_or(OpenedResult { opened: false })
+}
+
+#[tauri::command]
+async fn echo_sys_reveal_in_folder(path: String) -> OpenedResult {
     let clean = normalize_local_fs_path(&path);
-    if clean.is_empty() {
-        return echo_sys_open_folder(None);
-    }
-    echo_sys_open_folder(Some(clean))
+    tokio::task::spawn_blocking(move || {
+        if clean.is_empty() {
+            open_folder_blocking(None)
+        } else {
+            open_folder_blocking(Some(clean))
+        }
+    })
+    .await
+    .unwrap_or(OpenedResult { opened: false })
 }
 
 #[tauri::command]
 async fn echo_sys_open_audio_cache_dir(desktop: State<'_, DesktopAppState>) -> Result<OpenedResult, String> {
     let dir = desktop.audio_cache_dir.clone();
-    let _ = fs::create_dir_all(&dir);
-    let path_str = dir.to_string_lossy().to_string();
-    Ok(echo_sys_open_folder(Some(path_str)))
+    let res = tokio::task::spawn_blocking(move || {
+        let _ = fs::create_dir_all(&dir);
+        let path_str = dir.to_string_lossy().to_string();
+        open_folder_blocking(Some(path_str))
+    })
+    .await
+    .unwrap_or(OpenedResult { opened: false });
+    Ok(res)
 }
 
 #[tauri::command]

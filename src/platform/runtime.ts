@@ -5,6 +5,42 @@ export type DeviceFormFactor = 'phone' | 'tablet' | 'car' | 'tv';
 export type UiFormFactorOverride = 'auto' | 'mobile' | 'car' | 'tv';
 export type ActiveShellMode = 'desktop' | 'mobile' | 'car' | 'tv';
 
+export type MeluneEdition = 'mobile' | 'tv' | 'car';
+
+/**
+ * Synchronously reads native build flavor (`tv` / `car` / `mobile`) on Frame 0 before async Capacitor
+ * IPC resolves so standalone TV APKs mount TvShell immediately without flashing CarShell (Issue #104).
+ */
+export function detectSyncNativeEdition(): MeluneEdition {
+  if (typeof window === 'undefined') return 'mobile';
+  try {
+    const bootBridge = (window as any).__meluneNativeBoot;
+    if (bootBridge && typeof bootBridge.getEdition === 'function') {
+      const ed = String(bootBridge.getEdition() || '').trim().toLowerCase();
+      if (ed === 'tv' || ed === 'car') return ed;
+    }
+  } catch {
+    // ignore bridge access failure
+  }
+  try {
+    const ua = typeof navigator !== 'undefined' ? navigator.userAgent || '' : '';
+    const m = ua.match(/MeluneEdition\/(tv|car|mobile)/i);
+    if (m) {
+      const ed = m[1].toLowerCase();
+      if (ed === 'tv' || ed === 'car') return ed;
+    }
+  } catch {
+    // ignore
+  }
+  try {
+    const cached = localStorage.getItem('melune_native_edition_v1');
+    if (cached === 'tv' || cached === 'car') return cached;
+  } catch {
+    // ignore
+  }
+  return 'mobile';
+}
+
 export function sanitizeUiFormFactorMode(raw: unknown): UiFormFactorOverride {
   if (raw === 'mobile' || raw === 'car' || raw === 'tv') return raw;
   return 'auto';

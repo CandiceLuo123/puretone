@@ -18,7 +18,7 @@ export interface ApplePaneTransitionApi {
  */
 export function useApplePaneTransition(
   activeIndex: ComputedRef<number> | Ref<number>,
-  durationMs = 260,
+  durationMs = 160,
 ): ApplePaneTransitionApi {
   const leavingIndex = ref(-1);
   const direction = ref<ApplePaneDirection>('forward');

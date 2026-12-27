@@ -543,11 +543,11 @@ watch(
         </div>
       </section>
 
-      <!-- 1.5 Pinned Extension Quick-Launch Capsules -->
-      <section v-if="plugins.pinnedPanelPlugins.length" class="mt-4" data-home-pinned-plugins>
+      <!-- 1.5 Pinned & Active Music Extension Quick-Launch Capsules -->
+      <section v-if="plugins.homeQuickPanelPlugins.length" class="mt-4" data-home-pinned-plugins>
         <div class="am-hscroll flex items-center gap-2.5 px-5 pb-0.5">
           <button
-            v-for="item in plugins.pinnedPanelPlugins"
+            v-for="item in plugins.homeQuickPanelPlugins"
             :key="item.manifest.id"
             type="button"
             class="h-10.5 pl-2 pr-3.5 rounded-full bg-[var(--bg-card)] shadow-xs border-0 inline-flex items-center gap-2 shrink-0 am-tap"

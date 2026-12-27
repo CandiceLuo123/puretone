@@ -68,13 +68,13 @@ const activeNetworkQualityHint = computed(() => {
 const exclusiveTitle = computed(() => {
   if (isMacDesktopRuntime()) return 'CoreAudio 独占模式 (Hog Mode)';
   if (isDesktopRuntime()) return 'WASAPI 音频独占 / USB DAC 直通';
-  return 'USB DAC 独占 / 位完美直通';
+  return 'USB DAC 位完美直通 (Android 14+)';
 });
 
 const exclusiveSubtitle = computed(() => {
   if (isMacDesktopRuntime()) return '绕过系统混音器，自动按原曲采样率驱动 DAC 并旁路内置 DSP';
   if (isDesktopRuntime()) return '绕过 Windows 系统混音与重采样，硬件原率直出（自动旁路 EQ / 音效）';
-  return 'Android 14+ 自动启用原生 USB Bit-Perfect，旧版系统定向直连小尾巴并旁路 DSP';
+  return '调用系统原生 BIT_PERFECT 接口绕过重采样并旁路内置 DSP（无需弹系统 USB 权限框，也不静音其他应用；若 ROM 未开放位完美将回落定向直通）';
 });
 
 const exclusiveModeBadge = computed(() => {
@@ -83,7 +83,7 @@ const exclusiveModeBadge = computed(() => {
   if (st.active) {
     if (st.mode === 'wasapi-exclusive') return 'WASAPI 独占';
     if (st.mode === 'coreaudio-hog') return 'CoreAudio 独占';
-    if (st.mode === 'android-bit-perfect') return 'USB Bit-Perfect';
+    if (st.mode === 'android-bit-perfect') return '系统 Bit-Perfect';
     if (st.mode === 'android-usb-direct') return 'USB 定向直通';
   }
   return st.isUsbDevice ? '协商中' : '等待外设';

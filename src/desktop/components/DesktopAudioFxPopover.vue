@@ -59,7 +59,7 @@ const activeFxTabIndex = computed(() => {
   const idx = FX_TAB_ORDER.indexOf(activeTab.value);
   return idx >= 0 ? idx : 0;
 });
-const fxPaneTransition = useApplePaneTransition(activeFxTabIndex, 340);
+const fxPaneTransition = useApplePaneTransition(activeFxTabIndex, 160);
 
 const spatialSubTransition = computed(() =>
   spatialSubDirection.value === 'forward' ? 'pt-sub-push' : 'pt-sub-pop',
@@ -369,9 +369,9 @@ onMounted(() => {
         </button>
       </aside>
 
-      <!-- Right Fluid Workbench Content with Persistent Zero-Flicker Apple Parallax Stage -->
+      <!-- Right Fluid Workbench Content with Persistent Zero-Overlap Apple Deck Stage -->
       <div class="flex-1 min-w-0 flex flex-col overflow-hidden">
-        <div class="pt-pane-stage" style="--pt-pane-bg: var(--dt-popover-solid, var(--bg-card));">
+        <div class="pt-pane-stage" style="--pt-pane-bg: var(--dt-popover-solid, var(--lg-sheet-bg));">
         <!-- Tab 1: Song Stem Effects (EchoMusic 3-column card grid) -->
         <div
           class="pt-pane dt-scroll p-4 space-y-3.5"

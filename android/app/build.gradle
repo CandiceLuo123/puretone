@@ -21,8 +21,8 @@ android {
         applicationId "com.xhd2005.puretone"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 104
-        versionName "2.9.0-beta.3"
+        versionCode 105
+        versionName "2.9.0-beta.4"
         buildConfigField "String", "MELUNE_EDITION", "\"mobile\""
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {

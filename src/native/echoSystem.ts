@@ -755,17 +755,17 @@ export const echoSystem = {
       return tauriSystemBridge.getLaunchFlags().catch(() => ({
         openNowPlaying: false,
         pendingDeepLink: '',
-        versionName: '2.9.0-beta.3',
-        versionCode: 104,
+        versionName: '2.9.0-beta.4',
+        versionCode: 105,
       }));
     }
     if (Capacitor.isNativePlatform()) {
       return EchoSystemNative.getLaunchFlags();
     }
     if (isDesktopUiMode()) {
-      return { openNowPlaying: false, pendingDeepLink: '', versionName: '2.9.0-beta.3', versionCode: 104 };
+      return { openNowPlaying: false, pendingDeepLink: '', versionName: '2.9.0-beta.4', versionCode: 105 };
     }
-    return { openNowPlaying: false, pendingDeepLink: '', versionName: '2.9.0-beta.3', versionCode: 104 };
+    return { openNowPlaying: false, pendingDeepLink: '', versionName: '2.9.0-beta.4', versionCode: 105 };
   },
 
   async checkNotificationPermission(): Promise<{ granted: boolean; systemEnabled: boolean; runtimeGranted: boolean }> {

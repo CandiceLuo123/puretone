@@ -38,7 +38,7 @@ describe('MELUNE v2.8.7-beta.9 — Apple Music iOS 26 Overhaul, Store Zero-Overl
     expect(stage).not.toContain('data-stage-signal-chain-btn');
     expect(stage).not.toContain('AudioSignalChainSheet');
 
-    // Audio signal-chain telemetry card fully removed from both mobile & desktop audio panels (v2.9.0-beta.3 polish)
+    // Audio signal-chain telemetry card fully removed from both mobile & desktop audio panels (v2.9.0-beta.4 polish)
     for (const panel of [audioSheet, desktopFx]) {
       expect(panel).not.toContain('data-audio-signal-chain-card');
     }
@@ -59,7 +59,7 @@ describe('MELUNE v2.8.7-beta.9 — Apple Music iOS 26 Overhaul, Store Zero-Overl
     expect(metaBlock).not.toContain('data-portrait-playmode-btn');
     expect((metaBlock.match(/class="np-circle-btn/g) || []).length).toBe(2);
 
-    // Symmetric 4-icon portrait footer bar: Lyrics | Comments | Connect/DLNA Cast | Up Next Queue (v2.9.0-beta.3)
+    // Symmetric 4-icon portrait footer bar: Lyrics | Comments | Connect/DLNA Cast | Up Next Queue (v2.9.0-beta.4)
     const footerStart = nowPlaying.indexOf('<div class="np-footer-bar">');
     const footerEnd = nowPlaying.indexOf('<!-- ==================== TABLET LANDSCAPE', footerStart);
     expect(footerStart).toBeGreaterThan(-1);
@@ -180,8 +180,8 @@ describe('MELUNE v2.8.7-beta.9 — Apple Music iOS 26 Overhaul, Store Zero-Overl
       expect(src, `Chromium 80+ forbidden CSS in ${rel}`).not.toMatch(/oklch\(|oklab\(|color-mix\(|:global\(\.dark\)/);
     }
 
-    // 4-platform version alignment: 2.8.7-beta.9 / versionCode 104
-    expect(FALLBACK_APP_VERSION).toBe('2.9.0-beta.3');
+    // 4-platform version alignment: 2.8.7-beta.9 / versionCode 105
+    expect(FALLBACK_APP_VERSION).toBe('2.9.0-beta.4');
     const pkg = JSON.parse(readText('package.json'));
     const tauri = JSON.parse(readText('src-tauri/tauri.conf.json'));
     const cargo = readText('src-tauri/Cargo.toml');
@@ -192,16 +192,16 @@ describe('MELUNE v2.8.7-beta.9 — Apple Music iOS 26 Overhaul, Store Zero-Overl
     const changelog = readText('CHANGELOG.md');
     const desktopChangelog = readText('CHANGELOG-DESKTOP.md');
 
-    expect(pkg.version).toBe('2.9.0-beta.3');
-    expect(tauri.version).toBe('2.9.0-beta.3');
-    expect(cargo).toContain('version = "2.9.0-beta.3"');
-    expect(cargoLock).toContain('name = "melune-desktop"\nversion = "2.9.0-beta.3"');
-    expect(gradle).toContain('versionCode 104');
-    expect(gradle).toContain('versionName "2.9.0-beta.3"');
-    expect(pbx).toContain('CURRENT_PROJECT_VERSION = 104;');
-    expect(pbx).toContain('MARKETING_VERSION = 2.9.0-beta.3;');
-    expect(echoSys).toContain("versionName: '2.9.0-beta.3'");
-    expect(echoSys).toContain('versionCode: 104');
+    expect(pkg.version).toBe('2.9.0-beta.4');
+    expect(tauri.version).toBe('2.9.0-beta.4');
+    expect(cargo).toContain('version = "2.9.0-beta.4"');
+    expect(cargoLock).toContain('name = "melune-desktop"\nversion = "2.9.0-beta.4"');
+    expect(gradle).toContain('versionCode 105');
+    expect(gradle).toContain('versionName "2.9.0-beta.4"');
+    expect(pbx).toContain('CURRENT_PROJECT_VERSION = 105;');
+    expect(pbx).toContain('MARKETING_VERSION = 2.9.0-beta.4;');
+    expect(echoSys).toContain("versionName: '2.9.0-beta.4'");
+    expect(echoSys).toContain('versionCode: 105');
     expect(changelog).toContain('## v2.8.7-beta.9');
     expect(desktopChangelog).toContain('## desktop-v2.8.7-beta.9');
   });

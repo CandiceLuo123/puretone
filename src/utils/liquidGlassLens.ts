@@ -204,21 +204,22 @@ export function getOpticalProfile(
       : { bevelRatio: 0.38, maxBevelPx: 20, strength: 0, dispersion: 0, preBlur: 0, rimIntensity: 0.88 };
   }
   if (variant === 'dock') {
-    // Wide 780px Desktop Dock: preserve curved bevel refraction & prismatic rim while softening the center
-    // (`preBlur: 14px`) so scrolling playlist rows melt into color bokeh instead of colliding with dock text!
+    // Wide 780px Desktop Dock (v2.9.0-beta.4 Round 2): TRUE `0kzh/glisse` SVG-internal Gaussian bokeh
+    // (`feGaussianBlur stdDeviation=7` INSIDE <filter> BEFORE feDisplacementMap) so WebView2 NEVER drops
+    // the blur while preserving genuine curved water-droplet edge refraction + subtle RGB prism dispersion!
     return isCrystal
-      ? { bevelRatio: 0.45, maxBevelPx: 28, strength: 2.25, dispersion: 0.95, preBlur: 14.0, rimIntensity: 1.06 }
-      : { bevelRatio: 0.36, maxBevelPx: 24, strength: 1.50, dispersion: 0.62, preBlur: 16.0, rimIntensity: 0.86 };
+      ? { bevelRatio: 0.45, maxBevelPx: 28, strength: 2.35, dispersion: 0.92, preBlur: 7.0, rimIntensity: 1.12 }
+      : { bevelRatio: 0.38, maxBevelPx: 24, strength: 1.55, dispersion: 0.62, preBlur: 9.0, rimIntensity: 0.92 };
   }
   if (variant === 'pill') {
     return isCrystal
-      ? { bevelRatio: 0.46, maxBevelPx: 28, strength: 2.25, dispersion: 1.0, preBlur: 2.5, rimIntensity: 1.08 }
-      : { bevelRatio: 0.38, maxBevelPx: 24, strength: 1.50, dispersion: 0.65, preBlur: 5.0, rimIntensity: 0.88 };
+      ? { bevelRatio: 0.46, maxBevelPx: 28, strength: 2.25, dispersion: 0.94, preBlur: 2.4, rimIntensity: 1.10 }
+      : { bevelRatio: 0.38, maxBevelPx: 24, strength: 1.50, dispersion: 0.62, preBlur: 5.0, rimIntensity: 0.90 };
   }
-  // 'capsule' (mobile floating tab bar) — true crystal water-droplet bevel refraction
+  // 'capsule' (mobile floating tab bar) — true crystal water-droplet bevel refraction with SVG-internal softening
   return isCrystal
-    ? { bevelRatio: 0.46, maxBevelPx: 28, strength: 2.35, dispersion: 1.0, preBlur: 2.5, rimIntensity: 1.08 }
-    : { bevelRatio: 0.38, maxBevelPx: 24, strength: 1.55, dispersion: 0.65, preBlur: 5.0, rimIntensity: 0.88 };
+    ? { bevelRatio: 0.46, maxBevelPx: 28, strength: 2.25, dispersion: 0.94, preBlur: 2.4, rimIntensity: 1.10 }
+    : { bevelRatio: 0.38, maxBevelPx: 24, strength: 1.50, dispersion: 0.62, preBlur: 5.0, rimIntensity: 0.90 };
 }
 
 function hash01(n: number): number {
@@ -547,7 +548,18 @@ export function buildGlisseSvgFilterElement(
   filter.setAttribute('height', String(height));
   filter.setAttribute('color-interpolation-filters', 'sRGB');
 
-  const sourceName = 'SourceGraphic';
+  // Pre-displacement Gaussian bokeh INSIDE the SVG <filter> (NEVER outer CSS `blur() url(#...)` which
+  // Windows WebView2 & Chromium drop!): softens scrolled rows into Apple bokeh BEFORE Snell bevel bending.
+  let sourceName = 'SourceGraphic';
+  if (profile.preBlur > 0.05) {
+    const blur = document.createElementNS(SVG_NS, 'feGaussianBlur');
+    blur.setAttribute('in', 'SourceGraphic');
+    blur.setAttribute('stdDeviation', profile.preBlur.toFixed(2));
+    blur.setAttribute('edgeMode', 'duplicate');
+    blur.setAttribute('result', 'softened');
+    filter.appendChild(blur);
+    sourceName = 'softened';
+  }
 
   // Horizontal displacement map (`across`) with forced A = 0.5 neutral baseline
   const acrossImg = document.createElementNS(SVG_NS, 'feImage');
@@ -814,8 +826,9 @@ export function attachOpticalGlassLens(
     }
     activeKey = acquired.cacheKey;
     if (acquired.filterId) {
-      const preBlurPrefix = profile.preBlur > 0.05 ? `blur(${profile.preBlur.toFixed(1)}px) ` : '';
-      el.style.setProperty('--lg-refract-filter', `${preBlurPrefix}url("#${acquired.filterId}")`);
+      // Pure url("#filterId") — pre-blur lives strictly INSIDE the SVG <filter> (<feGaussianBlur>)
+      // so WebView2 / Chromium Android WebView ALWAYS execute both Gaussian bokeh AND Snell refraction!
+      el.style.setProperty('--lg-refract-filter', `url("#${acquired.filterId}")`);
     } else {
       el.style.removeProperty('--lg-refract-filter');
     }

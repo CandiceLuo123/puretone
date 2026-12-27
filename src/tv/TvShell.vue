@@ -729,6 +729,14 @@ function findHorizontalMainCandidate(
     const contentTarget = mainEl.querySelector<HTMLElement>('.tv-settings-content [data-tv-focusable]');
     if (contentTarget) return contentTarget;
   }
+  if (direction === 'ArrowRight' && active.closest('.tv-vkb-panel')) {
+    const searchTarget = mainEl.querySelector<HTMLElement>('.tv-search-results-col [data-tv-focusable]');
+    if (searchTarget) return searchTarget;
+  }
+  if (direction === 'ArrowLeft' && active.closest('.tv-search-results-col')) {
+    const vkbTarget = mainEl.querySelector<HTMLElement>('.tv-vkb-panel [data-tv-focusable]');
+    if (vkbTarget) return vkbTarget;
+  }
 
   return null;
 }
@@ -897,6 +905,7 @@ function handleTvBackPress(): boolean {
 
 function confirmExitTvApp() {
   exitConfirmOpen.value = false;
+  void player.togglePlay(false);
   void echoSystem.exitApp();
 }
 
@@ -1207,6 +1216,27 @@ async function loadCloudList(force = false) {
       cloudSyncing.value = false;
     }
   }
+}
+
+const tvKeyboardKeys: string[] = [
+  'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I',
+  'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R',
+  'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z', '0',
+  '1', '2', '3', '4', '5', '6', '7', '8', '9',
+];
+
+function appendTvSearchKey(ch: string) {
+  searchQuery.value = `${searchQuery.value}${ch}`;
+}
+
+function backspaceTvSearchKey() {
+  if (!searchQuery.value) return;
+  searchQuery.value = searchQuery.value.slice(0, -1);
+}
+
+function clearTvSearchKey() {
+  searchQuery.value = '';
+  searchResults.value = [];
 }
 
 function selectTvSearchSource(sourceId: string) {
@@ -1995,71 +2025,139 @@ onUnmounted(() => {
         </template>
       </div>
 
-      <!-- SEARCH -->
-      <div v-else-if="activeSection === 'search'" key="search">
-        <h2 class="tv-shelf-header">遥控热词与搜索点歌</h2>
-        <form class="flex items-center gap-3 mb-3.5" @submit.prevent="runTvSearch()">
-          <input
-            v-model="searchQuery"
-            type="text"
-            placeholder="输入歌名/歌手，或点选下方热词…"
-            class="flex-1 h-11 px-4 rounded-full bg-white/10 border border-white/16 text-[15px] text-white placeholder:text-white/45 tv-focusable"
-            data-tv-focusable
-          />
-          <button type="submit" class="tv-btn-white tv-focusable !h-11" data-tv-focusable :disabled="tvSearching">
-            <Icon :icon="iconSearch" class="w-4.5 h-4.5" />
-            <span>{{ tvSearching ? '搜索中…' : '搜索' }}</span>
-          </button>
-        </form>
-
-        <!-- TV Multi-Source Search Switcher (D-Pad Focusable) -->
-        <div v-if="tvSearchSources.length > 1" class="flex flex-wrap gap-2 mb-3.5" data-tv-search-sources>
+      <!-- SEARCH: 10-Foot Apple TV 2-Column Search Workbench with D-Pad Virtual Keyboard -->
+      <div v-else-if="activeSection === 'search'" key="search" class="tv-search-workbench">
+        <div class="flex items-center justify-between gap-3 mb-3">
+          <h2 class="tv-shelf-header !mb-0">遥控点歌与拼音首字母搜索</h2>
           <button
-            v-for="src in tvSearchSources"
-            :key="src.id"
             type="button"
-            class="tv-util-pill tv-focusable"
-            :class="{ '!bg-white !text-[#090a0f]': tvSearchSourceId === src.id }"
+            class="tv-util-pill tv-focusable shrink-0"
             data-tv-focusable
-            :data-tv-search-source="src.id"
-            @click="selectTvSearchSource(src.id)"
+            @click="openRemoteModal"
           >
-            {{ src.label }}
+            <Icon :icon="iconQrcode" class="w-4 h-4 shrink-0" />
+            <span>手机扫码点歌</span>
           </button>
         </div>
 
-        <div class="flex flex-wrap gap-2.5 mb-5">
-          <button
-            v-for="kw in hotKeywords"
-            :key="kw"
-            type="button"
-            class="tv-util-pill tv-focusable"
-            data-tv-focusable
-            @click="runTvSearch(kw)"
-          >
-            {{ kw }}
-          </button>
-        </div>
+        <div class="tv-search-layout">
+          <!-- Left Pane: Remote D-Pad Virtual Keyboard (A-Z, 0-9 + Action Keys) -->
+          <section class="tv-vkb-panel" data-tv-virtual-keyboard aria-label="遥控器虚拟键盘">
+            <div class="tv-vkb-grid">
+              <button
+                v-for="ch in tvKeyboardKeys"
+                :key="ch"
+                type="button"
+                class="tv-vkb-key tv-focusable"
+                data-tv-focusable
+                :data-tv-vkb-key="ch"
+                @click="appendTvSearchKey(ch)"
+              >
+                {{ ch }}
+              </button>
+            </div>
+            <div class="tv-vkb-actions">
+              <button
+                type="button"
+                class="tv-vkb-action-btn tv-focusable"
+                data-tv-focusable
+                data-tv-vkb-backspace
+                @click="backspaceTvSearchKey"
+              >
+                退格
+              </button>
+              <button
+                type="button"
+                class="tv-vkb-action-btn tv-focusable"
+                data-tv-focusable
+                data-tv-vkb-clear
+                @click="clearTvSearchKey"
+              >
+                清空
+              </button>
+              <button
+                type="button"
+                class="tv-vkb-action-btn is-primary tv-focusable"
+                data-tv-focusable
+                data-tv-vkb-submit
+                :disabled="tvSearching"
+                @click="runTvSearch()"
+              >
+                <Icon :icon="iconSearch" class="w-4 h-4 shrink-0" />
+                <span>{{ tvSearching ? '检索中' : '搜索' }}</span>
+              </button>
+            </div>
+          </section>
 
-        <div v-if="tvSearching" class="py-10 text-center text-[16px] text-white/60">正在检索曲库…</div>
-        <div v-else-if="searchResults.length" class="tv-track-grid">
-          <button
-            v-for="(s, idx) in searchResults"
-            :key="`${s.hash || s.id}_${idx}`"
-            type="button"
-            class="tv-track-item tv-focusable"
-            data-tv-focusable
-            @click="playAndEnterStage(searchResults, idx)"
-          >
-            <img v-if="s.coverUrl" :src="s.coverUrl" alt="" class="w-11 h-11 rounded-lg object-cover shrink-0" />
-            <span v-else class="w-11 h-11 rounded-lg bg-white/10 flex items-center justify-center shrink-0">
-              <Icon :icon="iconMusic" class="w-5 h-5 text-white/45" />
-            </span>
-            <span class="flex-1 min-w-0">
-              <span class="block text-[15px] font-bold text-white truncate">{{ s.title }}</span>
-              <span class="block text-[12.5px] text-white/60 truncate mt-0.5">{{ s.artist }}<span v-if="s.sourceTag"> · {{ s.sourceTag }}</span></span>
-            </span>
-          </button>
+          <!-- Right Pane: Search Bar, Hot Chips & Track Results -->
+          <section class="tv-search-results-col">
+            <form class="flex items-center gap-2.5 mb-3" @submit.prevent="runTvSearch()">
+              <input
+                v-model="searchQuery"
+                type="text"
+                placeholder="输入歌名/歌手/拼音首字母，或点选热词…"
+                class="flex-1 min-w-0 h-11 px-4 rounded-full bg-white/10 border border-white/16 text-[14.5px] text-white placeholder:text-white/45 tv-focusable"
+                data-tv-focusable
+              />
+              <button type="submit" class="tv-btn-white tv-focusable !h-11 shrink-0" data-tv-focusable :disabled="tvSearching">
+                <Icon :icon="iconSearch" class="w-4 h-4" />
+                <span>{{ tvSearching ? '搜索中…' : '搜索' }}</span>
+              </button>
+            </form>
+
+            <!-- TV Multi-Source Search Switcher (D-Pad Focusable) -->
+            <div v-if="tvSearchSources.length > 1" class="flex flex-wrap gap-2 mb-3" data-tv-search-sources>
+              <button
+                v-for="src in tvSearchSources"
+                :key="src.id"
+                type="button"
+                class="tv-util-pill tv-focusable"
+                :class="{ '!bg-white !text-[#090a0f]': tvSearchSourceId === src.id }"
+                data-tv-focusable
+                :data-tv-search-source="src.id"
+                @click="selectTvSearchSource(src.id)"
+              >
+                {{ src.label }}
+              </button>
+            </div>
+
+            <div class="flex flex-wrap gap-2 mb-4">
+              <button
+                v-for="kw in hotKeywords"
+                :key="kw"
+                type="button"
+                class="tv-util-pill tv-focusable"
+                data-tv-focusable
+                @click="runTvSearch(kw)"
+              >
+                {{ kw }}
+              </button>
+            </div>
+
+            <div v-if="tvSearching" class="py-10 text-center text-[15px] text-white/60">正在检索曲库…</div>
+            <div v-else-if="searchResults.length" class="tv-track-grid">
+              <button
+                v-for="(s, idx) in searchResults"
+                :key="`${s.hash || s.id}_${idx}`"
+                type="button"
+                class="tv-track-item tv-focusable"
+                data-tv-focusable
+                @click="playAndEnterStage(searchResults, idx)"
+              >
+                <img v-if="s.coverUrl" :src="s.coverUrl" alt="" class="w-11 h-11 rounded-lg object-cover shrink-0" />
+                <span v-else class="w-11 h-11 rounded-lg bg-white/10 flex items-center justify-center shrink-0">
+                  <Icon :icon="iconMusic" class="w-5 h-5 text-white/45" />
+                </span>
+                <span class="flex-1 min-w-0">
+                  <span class="block text-[14.5px] font-bold text-white truncate">{{ s.title }}</span>
+                  <span class="block text-[12px] text-white/60 truncate mt-0.5">{{ s.artist }}<span v-if="s.sourceTag"> · {{ s.sourceTag }}</span></span>
+                </span>
+              </button>
+            </div>
+            <div v-else class="py-8 px-4 rounded-2xl bg-white/[0.04] border border-white/8 text-[13.5px] text-white/62 leading-relaxed">
+              用遥控器方向键点选左侧字母/数字（支持歌名或歌手拼音首字母），也可以直接点选上方热搜词或使用右上角「手机扫码点歌」。
+            </div>
+          </section>
         </div>
       </div>
 
@@ -2318,7 +2416,15 @@ onUnmounted(() => {
             <!-- Tab 4: Updates & Official Brand / Author -->
             <div v-else class="tv-settings-stack">
               <div class="tv-settings-card" data-tv-update-setting>
-                <div class="tv-settings-label">应用更新通道与检查</div>
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                  <div class="tv-settings-label !mb-0">应用更新通道与检查</div>
+                  <span
+                    class="px-2.5 py-1 rounded-full bg-emerald-500/18 border border-emerald-400/28 text-emerald-200 text-[11.5px] font-bold"
+                    data-tv-arch-badge
+                  >
+                    独立 TV 专享版 · 32/64 位通用 (Android 6.0+)
+                  </span>
+                </div>
                 <div class="flex flex-wrap gap-2.5">
                   <button
                     type="button"

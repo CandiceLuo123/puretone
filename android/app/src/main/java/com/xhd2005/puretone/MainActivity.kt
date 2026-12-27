@@ -14,6 +14,7 @@ import android.os.SystemClock
 import android.provider.OpenableColumns
 import android.view.KeyEvent
 import android.view.WindowManager
+import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebView
@@ -71,11 +72,13 @@ class MainActivity : BridgeActivity() {
         // its very first frame (strictly capped at 320ms) and remove instantaneously with zero lingering animation.
         val launchStartedAtMs = SystemClock.elapsedRealtime()
         EchoSystemPlugin.isFirstFrameReady = false
+        val isTvEdition = BuildConfig.MELUNE_EDITION.equals("tv", ignoreCase = true)
+        val maxSplashHoldMs = if (isTvEdition) 750L else 320L
         try {
             val splashScreen = installSplashScreen()
             splashScreen.setKeepOnScreenCondition {
                 !EchoSystemPlugin.isFirstFrameReady &&
-                    (SystemClock.elapsedRealtime() - launchStartedAtMs) < 320L
+                    (SystemClock.elapsedRealtime() - launchStartedAtMs) < maxSplashHoldMs
             }
             splashScreen.setOnExitAnimationListener { splashViewProvider ->
                 try {
@@ -170,6 +173,19 @@ class MainActivity : BridgeActivity() {
                 wv.settings.domStorageEnabled = true
                 wv.settings.databaseEnabled = true
                 wv.settings.mediaPlaybackRequiresUserGesture = false
+                // Synchronously expose build edition on Frame 0 before Vue boots (eliminates TV CarShell->TvShell flash, Issue #104)
+                val editionTag = "MeluneEdition/${BuildConfig.MELUNE_EDITION}"
+                val curUa = wv.settings.userAgentString.orEmpty()
+                if (!curUa.contains(editionTag)) {
+                    wv.settings.userAgentString = "$curUa $editionTag".trim()
+                }
+                wv.addJavascriptInterface(
+                    object {
+                        @JavascriptInterface
+                        fun getEdition(): String = BuildConfig.MELUNE_EDITION
+                    },
+                    "__meluneNativeBoot",
+                )
             } catch (_: Exception) {
             }
             // Strictly prevent ColorOS / OriginOS / HyperOS OEM Force Dark from inverting MELUNE's own OLED Dark & Light palettes
@@ -510,8 +526,11 @@ class MainActivity : BridgeActivity() {
                 ?.maxByOrNull { it.refreshRate }
                 ?: return
             val params = window.attributes
-            if (params.preferredDisplayModeId != bestMode.modeId) {
+            val modeChanged = params.preferredDisplayModeId != bestMode.modeId
+            val rateChanged = kotlin.math.abs(params.preferredRefreshRate - bestMode.refreshRate) > 0.5f
+            if (modeChanged || rateChanged) {
                 params.preferredDisplayModeId = bestMode.modeId
+                params.preferredRefreshRate = bestMode.refreshRate
                 window.attributes = params
             }
         } catch (_: Exception) {

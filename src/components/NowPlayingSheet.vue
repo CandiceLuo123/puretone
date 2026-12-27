@@ -3458,20 +3458,8 @@ onUnmounted(() => {
 .np-pane-lyrics {
   padding-top: 68px;
   padding-bottom: calc(var(--safe-bottom) + 198px);
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    transparent 0px,
-    #000 32px,
-    #000 calc(100% - 44px),
-    transparent 100%
-  );
-  mask-image: linear-gradient(
-    to bottom,
-    transparent 0px,
-    #000 32px,
-    #000 calc(100% - 44px),
-    transparent 100%
-  );
+  /* Edge vertical feathering is handled per-line inside renderLyricCanvas() (ZERO CSS mask-image FBO,
+   * eliminating the Android WebView Skia GPU surface eviction bug that permanently blanked lyrics until restart!) */
   transition: padding-bottom 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 

@@ -878,6 +878,38 @@ export const usePluginsStore = defineStore('plugins', () => {
     return out;
   });
 
+  const homeQuickPanelPlugins = computed(() => {
+    void runtimeTick.value;
+    if (safeMode.value) return [];
+    const seen = new Set<string>();
+    const out: InstalledMelunePlugin[] = [];
+    for (const item of pinnedPanelPlugins.value) {
+      seen.add(item.manifest.id);
+      out.push(item);
+    }
+    // Surface enabled music / audio / panel extensions automatically on HomeView (fixes vivo X100 missing extension music!)
+    for (const item of installed.value) {
+      if (!item.enabled || seen.has(item.manifest.id)) continue;
+      if (item.manifest.id === 'melune-connect') continue;
+      const diag = pluginRuntime.getPluginDiagnostics(item.manifest.id);
+      const perms = Array.isArray(item.manifest.permissions) ? item.manifest.permissions : [];
+      const hasInteractivePanel = Boolean(diag.hasPanel) || perms.includes('ui.panel');
+      const isMusicRelated =
+        item.manifest.category === 'audio' ||
+        item.manifest.entrySurface === 'home' ||
+        perms.includes('audio.resolver') ||
+        perms.includes('media.local') ||
+        item.manifest.id === 'melune-radio-ambience' ||
+        item.manifest.id === 'melune-local-music' ||
+        item.manifest.id === 'melune-webdav-nas';
+      if (hasInteractivePanel && isMusicRelated) {
+        seen.add(item.manifest.id);
+        out.push(item);
+      }
+    }
+    return out;
+  });
+
   function isPinned(pluginId: string): boolean {
     return pinnedIds.value.includes(pluginId);
   }
@@ -2110,6 +2142,7 @@ export const usePluginsStore = defineStore('plugins', () => {
     defaultLoadError,
     pinnedIds,
     pinnedPanelPlugins,
+    homeQuickPanelPlugins,
     libraryPinnedIds,
     libraryDismissedIds,
     libraryPanelPlugins,

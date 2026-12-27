@@ -299,7 +299,7 @@ describe('v2.7.0-beta.3 Architecture, Performance & Decoupling', () => {
   it('synthesizes legacy studio/coverflow fallback only for melune-folia < 3.0.0 and supports v3.0.0 3-stage registration', async () => {
     setActivePinia(createPinia());
     const store = usePluginsStore();
-    // v2.9.0-beta.3 moved the 4 core landscape stages into core (zero plugin required)
+    // v2.9.0-beta.4 moved the 4 core landscape stages into core (zero plugin required)
     expect(store.hasLandscapeCapability).toBe(true);
     expect(store.hasPortraitCoverWall).toBe(true);
 
@@ -357,10 +357,10 @@ describe('v2.7.0-beta.4 Release Deliverables & Regressions', () => {
     expect(extractedStable).not.toContain('v2.7.0-beta.4');
 
     const pkg = JSON.parse(read('package.json')) as { version: string };
-    expect(pkg.version).toBe('2.9.0-beta.3');
+    expect(pkg.version).toBe('2.9.0-beta.4');
     const gradle = read('android/app/build.gradle');
-    expect(gradle).toContain('versionCode 104');
-    expect(gradle).toContain('versionName "2.9.0-beta.3"');
+    expect(gradle).toContain('versionCode 105');
+    expect(gradle).toContain('versionName "2.9.0-beta.4"');
   });
 
   it('uses pure-Canvas GPU CoverFlow deck, centered Studio lyrics, and time-budgeted Folia Portrait Wall', () => {

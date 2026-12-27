@@ -697,16 +697,24 @@ async function handleSyncWebDavNow() {
 
 <template>
   <div class="flex-1 min-h-0 flex flex-col overflow-hidden" data-mobile-connect-panel>
-    <!-- Unified Official Plugin Full-Pill Segmented Switcher (.pr-segmented parity) -->
+    <!-- Unified Official Plugin Full-Pill Segmented Switcher with GPU Sliding Thumb (Zero Tap Blink!) -->
     <div class="shrink-0 px-4 pt-3 pb-2.5">
-      <div class="pr-segmented" role="tablist" data-mobile-connect-tabs>
+      <div class="pr-segmented relative" role="tablist" data-mobile-connect-tabs>
+        <div
+          class="pr-seg-thumb"
+          aria-hidden="true"
+          :style="{
+            width: `calc((100% - 6px) / ${tabList.length})`,
+            transform: `translate3d(${activeTabIndex * 100}%, 0, 0)`,
+          }"
+        />
         <button
           v-for="tab in tabList"
           :key="tab.id"
           type="button"
           role="tab"
           :aria-selected="activeTab === tab.id"
-          class="pr-seg-item am-tap"
+          class="pr-seg-item relative z-1"
           :class="{ 'is-active': activeTab === tab.id }"
           :data-connect-tab="tab.id"
           @click="switchTab(tab.id)"
@@ -1786,6 +1794,26 @@ async function handleSyncWebDavNow() {
   padding: 3px;
   border-radius: 999px;
   background: var(--bg-subtle);
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.pr-seg-thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 3px;
+  border-radius: 999px;
+  background: var(--bg-card);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  pointer-events: none;
+  z-index: 0;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dark .pr-seg-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
 }
 
 .pr-seg-item {
@@ -1803,13 +1831,18 @@ async function handleSyncWebDavNow() {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
+  transform: translateZ(0);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transition: color 160ms ease;
 }
 
 .pr-seg-item.is-active {
-  background: var(--bg-card);
   color: var(--text-primary);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.dark .pr-seg-item.is-active {
+  color: #ffffff;
 }
 
 .pr-seg-badge {

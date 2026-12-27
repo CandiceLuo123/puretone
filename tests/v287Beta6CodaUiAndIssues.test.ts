@@ -238,7 +238,7 @@ describe('MELUNE v2.8.7-beta.6 — Plugin Local Playlists, FM Auto-Refill, Queue
     expect(aura).not.toMatch(/oklch|oklab|color-mix/i);
 
     expect(computeLineDepthBlurPx(4, 4, false, false)).toBe(0);
-    // v2.9.0-beta.3 disables per-frame Canvas blur to eliminate mobile PPT stutter
+    // v2.9.0-beta.4 disables per-frame Canvas blur to eliminate mobile PPT stutter
     expect(computeLineDepthBlurPx(5, 4, false, false)).toBe(0);
     expect(computeLineDepthBlurPx(7, 4, true, false)).toBe(0);
     expect(computeLineDepthBlurPx(7, 4, false, true)).toBe(0);
@@ -300,16 +300,16 @@ describe('MELUNE v2.8.7-beta.6 — Plugin Local Playlists, FM Auto-Refill, Queue
     const changelog = readText('CHANGELOG.md');
     const desktopChangelog = readText('CHANGELOG-DESKTOP.md');
 
-    expect(FALLBACK_APP_VERSION).toBe('2.9.0-beta.3');
-    expect(pkg.version).toBe('2.9.0-beta.3');
-    expect(tauri.version).toBe('2.9.0-beta.3');
-    expect(cargo).toContain('version = "2.9.0-beta.3"');
-    expect(cargoLock).toContain('name = "melune-desktop"\nversion = "2.9.0-beta.3"');
+    expect(FALLBACK_APP_VERSION).toBe('2.9.0-beta.4');
+    expect(pkg.version).toBe('2.9.0-beta.4');
+    expect(tauri.version).toBe('2.9.0-beta.4');
+    expect(cargo).toContain('version = "2.9.0-beta.4"');
+    expect(cargoLock).toContain('name = "melune-desktop"\nversion = "2.9.0-beta.4"');
     expect(libRs).toContain('version_code: 98');
-    expect(gradle).toContain('versionCode 104');
-    expect(gradle).toContain('versionName "2.9.0-beta.3"');
-    expect(pbx).toContain('CURRENT_PROJECT_VERSION = 104;');
-    expect(pbx).toContain('MARKETING_VERSION = 2.9.0-beta.3;');
+    expect(gradle).toContain('versionCode 105');
+    expect(gradle).toContain('versionName "2.9.0-beta.4"');
+    expect(pbx).toContain('CURRENT_PROJECT_VERSION = 105;');
+    expect(pbx).toContain('MARKETING_VERSION = 2.9.0-beta.4;');
     expect(changelog).toContain('## v2.8.7-beta.6');
     expect(desktopChangelog).toContain('## desktop-v2.8.7-beta.6');
   });
